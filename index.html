@@ -667,6 +667,8 @@ body.staff [data-mode]{display:none}
 .mksoc input,.mkads input,.mkads select{text-align:right;font-variant-numeric:tabular-nums}
 .mkads input[type=date]{text-align:left}
 .mkads td{vertical-align:top}
+.mkext input:not([type=number]),.mkext select{text-align:left}.mkext td.mkl{color:var(--muted)}.mkext .tot td{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}.mkext .tot td:nth-child(2){text-align:left}
+.mklk{display:flex;gap:6px;align-items:center}.mklk a{color:var(--cyan);text-decoration:none}
 .mkopen{display:inline-block;margin-top:5px;font-size:12px;color:var(--cyan)}
 .mkobj h4{font:700 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--cyan);margin:4px 0 8px}
 .mkper{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);padding:14px 18px!important;margin-top:14px}
@@ -1371,7 +1373,7 @@ const DEFAULTS = {
   commercial: {target: 0, tiers: [], islands: [], partners: []},
   programme: {targets: [], speakers: [], agenda: []},
   participants: {summary: null, confirmed: 0, target: 0},
-  marketing: {objective: '', budget: 0, entries: [], useLegacy: true, periodFrom: '2026-09', periodTo: '2026-12', platforms: [], social: [], ads: []},
+  marketing: {objective: '', budget: 0, entries: [], useLegacy: true, periodFrom: '2026-09', periodTo: '2026-12', platforms: [], social: [], ads: [], ext: []},
   ops: {notepad: '', streams: []},
   pnl: {commissionPct: 10, lines: [], ov: {}}
 };
@@ -1533,6 +1535,10 @@ function mkMonths(m) {
   return [...set].sort();
 }
 const MK_PLATFORMS = ['Instagram', 'TikTok', 'Threads'];
+// External marketing: one row per KOL post, media piece, partner push and so on. Every number is optional.
+const EXT_CH = ['KOL / Influencer', 'Media / PR', 'Partner / Association', 'Community', 'Roadshow / Event', 'Email / SMS', 'Other'];
+const EXT_F = [['cost', 'Cost (RM)'], ['views', 'Views / reach'], ['likes', 'Likes'], ['comments', 'Comments'], ['reposts', 'Reposts'], ['shares', 'Shares'], ['regs', 'Free regs'], ['tickets', 'Tickets']];
+const extEng = x => num(x.likes) + num(x.comments) + num(x.reposts) + num(x.shares);
 const mkMonthName = (ym, short) => new Date(ym + '-15').toLocaleDateString('en-MY', {month: short ? 'short' : 'long', year: 'numeric'});
 
 /* ---------- shared bits ---------- */
@@ -2048,12 +2054,12 @@ VIEWS.participants = () => {
 };
 
 // Marketing: headline numbers, funnel, budget and cost, then the editable results log.
-let mkPlat = '', mkMon = '';
+let mkPlat = '', mkMon = '', mkExtCh = '';
 const mkOpen = {};
 // Which part of the tab is open (dashboard, social log or ads log), remembered on this device.
 let mkView = 'dash';
 try { mkView = localStorage.getItem('mkView') || 'dash'; } catch (e) {}
-const MK_VIEWS = [['dash', 'Dashboard'], ['social', 'Social media log'], ['ads', 'Ads log']];
+const MK_VIEWS = [['dash', 'Dashboard'], ['social', 'Social media log'], ['ads', 'Ads log'], ['ext', 'External marketing']];
 const mkSetView = v => { mkView = v; try { localStorage.setItem('mkView', v); } catch (e) {} };
 const mkNum = v => v === '' || v == null ? '' : esc(v);
 VIEWS.marketing = () => {
@@ -2108,6 +2114,32 @@ VIEWS.marketing = () => {
         return `<div><small>${l}</small><b>${has ? fmtN(Number(v)) : '–'}</b>${ch != null ? `<i class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(ch * 10) / 10)}%</i>` : ''}</div>`; }).join('')}</div>
         <button class="mklinkbtn" data-act="mkSoc" data-id="${esc(p)}">Open in Social media log</button></div>`;
     }).join('')}</div></div>`;
+
+  // External marketing by channel
+  const ext = m.ext || [], chs = [...EXT_CH, ...new Set(ext.map(x => x.channel).filter(c => c && !EXT_CH.includes(c)))].filter(c => ext.some(x => (x.channel || 'Other') === c));
+  const ecRow = (l, xs) => { const c = sum(xs, 'cost'), rg = sum(xs, 'regs'); return `<td>${l}</td><td>${xs.length}</td><td>${c ? f2(c) : '–'}</td><td>${fmtN(sum(xs, 'views'))}</td><td>${fmtN(xs.reduce((a, x) => a + extEng(x), 0))}</td><td>${fmtN(rg)}</td><td>${fmtN(sum(xs, 'tickets'))}</td><td>${c && rg ? f2(c / rg) : '–'}</td>`; };
+  h += `<div class="card gpanel"><div class="dch"><h3>External marketing</h3><span class="more">KOLs, media, partners and other channels · <button class="mklinkbtn" data-act="mkView" data-id="ext">open the log</button></span></div>
+    ${ext.length ? `<div class="tbl-wrap"><table class="tbl mkov" style="min-width:820px"><thead><tr><th>Channel</th><th>Posts / activities</th><th>Cost</th><th>Views / reach</th><th>Engagement</th><th>Free registrations</th><th>Tickets bought</th><th>Cost per registration</th></tr></thead><tbody>
+      ${chs.map(c => `<tr>${ecRow(esc(c), ext.filter(x => (x.channel || 'Other') === c))}</tr>`).join('')}<tr class="tot">${ecRow('Total', ext)}</tr></tbody></table></div>
+      <p class="help" style="margin:8px 0 0">Engagement = likes + comments + reposts + shares.</p>` : '<div class="empty">Nothing logged yet.</div>'}</div>`;
+  }
+
+  // External marketing log: a spreadsheet-style table, every cell editable
+  if (mkView === 'ext') {
+  const ext = m.ext || [], list = ext.filter(x => !mkExtCh || (x.channel || 'Other') === mkExtCh);
+  const cell = (x, f, l) => `<td><input type="number" step="any" inputmode="decimal" data-b="marketing:ext:${x.id}:${f}" data-num data-blank value="${mkNum(x[f])}" aria-label="${l}"></td>`;
+  h += `<div class="card gpanel"><div class="dch"><h3>External marketing</h3><span class="more">one row per post or activity · leave blank what you don't have</span></div>
+    <div class="mkplats"><button class="mkp" data-act="mkExtCh" data-id="" aria-pressed="${!mkExtCh}">All (${ext.length})</button>${EXT_CH.filter(c => ext.some(x => (x.channel || 'Other') === c)).map(c => `<button class="mkp" data-act="mkExtCh" data-id="${esc(c)}" aria-pressed="${mkExtCh === c}">${esc(c)}</button>`).join('')}</div>
+    <div class="tbl-wrap"><table class="tbl mkads mkext" style="min-width:1500px"><thead><tr><th style="width:36px">No</th><th style="width:140px">Date</th><th style="width:170px">Channel</th><th style="width:150px">Posted by</th><th>Topic / activity</th><th style="width:150px">Link</th>${EXT_F.map(([, l]) => `<th style="width:96px">${l}</th>`).join('')}<th style="width:80px"></th></tr></thead><tbody>
+    ${list.map((x, i) => `<tr><td class="mkl">${i + 1}</td><td><input type="date" data-b="marketing:ext:${x.id}:date" value="${esc(x.date || '')}" aria-label="Date"></td>
+      <td><select data-b="marketing:ext:${x.id}:channel" aria-label="Channel">${opts(EXT_CH.includes(x.channel) || !x.channel ? EXT_CH : [x.channel, ...EXT_CH], x.channel || 'Other')}</select></td>
+      <td><input data-b="marketing:ext:${x.id}:by" value="${esc(x.by || '')}" placeholder="Name" aria-label="Posted by"></td>
+      <td><input data-b="marketing:ext:${x.id}:topic" value="${esc(x.topic || '')}" placeholder="What was posted or done" aria-label="Topic"></td>
+      <td><div class="mklk"><input data-b="marketing:ext:${x.id}:link" value="${esc(x.link || '')}" placeholder="Paste link" aria-label="Link">${/^https?:\/\//.test(x.link || '') ? `<a href="${esc(x.link)}" target="_blank" rel="noopener" title="Open">↗</a>` : ''}</div></td>
+      ${EXT_F.map(([f, l]) => cell(x, f, l)).join('')}<td>${del('delExt', x.id)}</td></tr>`).join('')}
+    ${list.length ? `<tr class="tot"><td></td><td colspan="5">Total · ${list.length} ${list.length === 1 ? 'row' : 'rows'}</td>${EXT_F.map(([f]) => `<td>${f === 'cost' ? f2(sum(list, f)) : fmtN(sum(list, f))}</td>`).join('')}<td></td></tr>` : ''}
+    </tbody></table></div>${list.length ? '' : '<div class="empty">Nothing logged yet.</div>'}
+    <div class="row-actions"><button class="btn" data-act="addExt">＋ Add row</button></div></div>`;
   }
 
   // Social media log: metrics down, months across, one table per platform
@@ -2818,6 +2850,9 @@ document.addEventListener('click', e => {
     addAd: () => { const [mon, obj] = id.split('|'), today = new Date().toISOString().slice(0, 10); mut('marketing', d => { d.ads = d.ads || []; d.ads.push({id: uid(), date: today.startsWith(mon) ? today : mon + '-01', content: '', link: '', objective: obj, status: 'On', reports: [{id: uid(), date: today}]}); }); const n = get('marketing').ads.slice(-1)[0]; if (n) { mkOpen[n.id] = true; render(); } },
     addRep: () => mut('marketing', d => { const a = (d.ads || []).find(x => x.id === id); if (a) (a.reports = a.reports || []).push({id: uid(), date: new Date().toISOString().slice(0, 10)}); }),
     delAd: () => mut('marketing', d => { d.ads = (d.ads || []).filter(x => x.id !== id); }),
+    mkExtCh: () => { mkExtCh = id; render(); },
+    addExt: () => mut('marketing', d => { (d.ext = d.ext || []).push({id: uid(), date: new Date().toISOString().slice(0, 10), channel: mkExtCh || 'KOL / Influencer', by: '', topic: '', link: ''}); }),
+    delExt: () => mut('marketing', d => { d.ext = (d.ext || []).filter(x => x.id !== id); }),
     delRep: () => { const [aid, rid] = id.split('~'); mut('marketing', d => { const a = (d.ads || []).find(x => x.id === aid); if (a) a.reports = (a.reports || []).filter(r => r.id !== rid); }); },
     addStream: () => mut('ops', d => { const w = {id: uid(), name: '', status: STREAM_STATUS.includes(id) ? id : 'Not started', owner: '', due: '', note: '', next: '', updatedAt: new Date().toISOString()}; d.streams.push(w); wsOpen = w.id; }),
     delStream: () => rm('ops', 'streams'),
