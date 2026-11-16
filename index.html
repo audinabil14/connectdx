@@ -1375,7 +1375,7 @@ const DEFAULTS = {
   participants: {summary: null, confirmed: 0, target: 0},
   marketing: {objective: '', budget: 0, entries: [], useLegacy: true, periodFrom: '2026-09', periodTo: '2026-12', platforms: [], social: [], ads: [], ext: []},
   ops: {notepad: '', streams: []},
-  pnl: {commissionPct: 10, lines: [], ov: {}}
+  pnl: {commissionPct: 10, commissionInternalPct: 5, internalTeam: '', lines: [], ov: {}}
 };
 const KEYS = Object.keys(DEFAULTS);
 const state = {}; KEYS.forEach(k => state[k] = null);
@@ -2215,9 +2215,17 @@ function calcPnl() {
   });
   const auto = linked.filter(l => !l.hidden), hiddenCount = linked.length - auto.length;
   const rate = p.commissionPct === '' || p.commissionPct == null ? 10 : num(p.commissionPct);
-  // Sponsor amounts include SST; commission is worked out on the amount before SST.
-  const sponsor = (sum(auto, 'full') + sum(p.lines.filter(l => l.kind === 'Income' && l.group === 'Booth & Sponsorship Sales'), 'full')) / (1 + SST);
-  const comm = {id: 'auto-comm', kind: 'Cost', group: 'Manpower & Commission', item: `Sponsor closing commission (${fmtN(rate)}% of sales before SST)`, party: 'Sponsor closers', full: Math.round(sponsor * rate) / 100, paid: num(p.commPaid), status: 'Estimate', auto: true};
+  const irate = p.commissionInternalPct === '' || p.commissionInternalPct == null ? 5 : num(p.commissionInternalPct);
+  // Commission follows each sponsor's salespeople: the internal team's rate for names on the internal list, the outsider rate for
+  // anyone else. Two salespeople split the deal in half. Sponsor amounts include SST; commission is worked out before SST.
+  const team = new Set(String(p.internalTeam || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean));
+  const C2 = Object.fromEntries(C.conf.map(x => [x.id, x]));
+  let commIn = 0, commOut = 0;
+  auto.forEach(l => { const x = C2[l.pid] || {}, who = [x.sales1, x.sales2].map(v => String(v || '').trim()).filter(Boolean), base = l.full / (1 + SST);
+    if (!who.length) { commOut += base * rate / 100; return; }
+    who.forEach(w => { if (team.has(w.toLowerCase())) commIn += base / who.length * irate / 100; else commOut += base / who.length * rate / 100; }); });
+  commOut += sum(p.lines.filter(l => l.kind === 'Income' && l.group === 'Booth & Sponsorship Sales'), 'full') / (1 + SST) * rate / 100;
+  const comm = {id: 'auto-comm', kind: 'Cost', group: 'Manpower & Commission', item: `Sponsor closing commission (${fmtN(irate)}% internal team, ${fmtN(rate)}% outsiders, before SST)`, party: 'Sponsor closers', full: Math.round((commIn + commOut) * 100) / 100, paid: num(p.commPaid), status: 'Estimate', auto: true, commIn, commOut};
   const all = [...auto, ...p.lines, comm];
   const tot = (kind, group) => { const ls = all.filter(l => l.kind === kind && (!group || l.group === group)); const f = sum(ls, 'full'), pd = sum(ls, 'paid'); return {full: f, paid: pd, bal: sum(ls.filter(l => !blankable(l.full)), l => num(l.full) - num(l.paid))}; };
   const groups = kind => [...new Set([...PNL_GROUPS[kind], ...all.filter(l => l.kind === kind).map(l => l.group)])].filter(g => all.some(l => l.kind === kind && l.group === g));
@@ -2238,7 +2246,7 @@ function pnlEdit(P, l) {
       <label class="field full">Notes${t('notes', 'Notes')}</label>
       <div class="pacts"><span class="help" style="margin:0">Hiding removes it from the P&amp;L only.</span>${del('delAuto', l.pid).replace('>Remove<', '>Hide<').replace('>Confirm<', '>Confirm hide<')}</div></div>`;
   }
-  if (l.id === 'auto-comm') return `<div class="pedit"><p class="help full" style="margin:6px 0 0">Worked out from confirmed sponsorship before SST, at the commission rate above.</p><label class="field">Amount paid (RM)${ninp('pnl:commPaid', P.p.commPaid ?? '', 'placeholder="0" data-blank')}</label></div>`;
+  if (l.id === 'auto-comm') return `<div class="pedit"><p class="help full" style="margin:6px 0 0">Worked out per sponsor from its salespeople in Commercial, before SST: ${fmtRM(l.commIn)} for the internal team, ${fmtRM(l.commOut)} for outsiders. Set the rates and the internal team below the Income vs costs chart.</p><label class="field">Amount paid (RM)${ninp('pnl:commPaid', P.p.commPaid ?? '', 'placeholder="0" data-blank')}</label></div>`;
   if (l.auto) return `<div class="pedit"><p class="help full" style="margin:6px 0 0">Calculated automatically from Commercial. Edit it there.</p></div>`;
   const kind = l.kind;
   return `<div class="pedit">
@@ -2278,7 +2286,9 @@ VIEWS.pnl = () => {
   <div class="pvs"><div class="card"><div class="dch"><h3>Income vs costs</h3><span class="more">solid = paid · faded = full amount</span></div>
       <div class="pvr"><span>Income</span><div class="pvt"><i class="f" style="width:${P.inc.full / mx * 100}%;background:var(--cyan)"></i><i style="width:${P.inc.paid / mx * 100}%;background:var(--cyan)"></i></div><b>${r(P.inc.paid)} / ${r(P.inc.full)}</b></div>
       <div class="pvr"><span>Costs</span><div class="pvt"><i class="f" style="width:${P.cost.full / mx * 100}%;background:var(--pink)"></i><i style="width:${P.cost.paid / mx * 100}%;background:var(--pink)"></i></div><b>${r(P.cost.paid)} / ${r(P.cost.full)}</b></div>
-      <label class="field" style="max-width:240px;margin-top:18px">Sponsor commission rate (%)${ninp('pnl:commissionPct', P.p.commissionPct ?? 10)}</label></div>
+      <div class="cf2" style="margin-top:18px"><label class="field">Commission, internal team (%)${ninp('pnl:commissionInternalPct', P.p.commissionInternalPct ?? 5)}</label><label class="field">Commission, outsiders (%)${ninp('pnl:commissionPct', P.p.commissionPct ?? 10)}</label></div>
+      <label class="field" style="margin-top:10px">Internal team${inp('pnl:internalTeam', P.p.internalTeam || '', 'placeholder="Names as written in Commercial, separated by commas"')}</label>
+      <p class="help" style="margin:4px 0 0">Salespeople not on this list are paid the outsider rate.</p></div>
     <div class="card"><h3>Summary by group</h3><div class="tbl-wrap"><table class="tbl" style="min-width:460px"><thead><tr><th></th><th style="text-align:right">Full</th><th style="text-align:right">Paid</th><th style="text-align:right">Balance</th></tr></thead><tbody>
       <tr><td colspan="4" class="list-head">Income</td></tr>${groupRows('Income')}${sumRow('Total income', P.inc, true)}
       <tr><td colspan="4" class="list-head">Costs</td></tr>${groupRows('Cost')}${sumRow('Total costs', P.cost, true)}
@@ -2339,7 +2349,7 @@ VIEWS.admins = () => {
 const actState = {rows: null, loading: false, msg: '', who: '', sec: '', from: '', to: ''};
 const ACT_SEC = {commercial: 'Commercial', pnl: 'P&L', programme: 'Programme', participants: 'Participants', marketing: 'Marketing', ops: 'Operations', admins: 'Admins'};
 const ACT_LIST = {partners: 'partner', tiers: 'package', islands: 'island', speakers: 'speaker', agenda: 'session', targets: 'segment', days: 'day', streams: 'workstream', entries: 'marketing entry', lines: 'P&L line'};
-const ACT_FIELD = {value: 'deal value', boothNo: 'booth no.', sales1: 'salesperson 1', sales2: 'salesperson 2', dayId: 'day', lpViews: 'LP views', regs: 'registrations', commissionPct: 'commission %', commPaid: 'commission paid', cdDate: 'countdown date', cdTime: 'countdown time', cdVenue: 'countdown venue', ov: 'P&L overrides', summary: 'participant summary'};
+const ACT_FIELD = {value: 'deal value', boothNo: 'booth no.', sales1: 'salesperson 1', sales2: 'salesperson 2', dayId: 'day', lpViews: 'LP views', regs: 'registrations', commissionPct: 'outsider commission %', commissionInternalPct: 'internal commission %', internalTeam: 'internal team', commPaid: 'commission paid', cdDate: 'countdown date', cdTime: 'countdown time', cdVenue: 'countdown venue', ov: 'P&L overrides', summary: 'participant summary'};
 const actField = f => ACT_FIELD[f] || String(f).replace(/([A-Z])/g, ' $1').toLowerCase();
 function actLine(c) {
   const l = ACT_LIST[c.list] || c.list, n = c.name ? ` “${c.name}”` : '';
