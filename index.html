@@ -1386,7 +1386,7 @@ const PARTNER_STATUS = ['Prospect', 'Negotiating', 'Confirmed', 'Dropped'];
 const SPEAKER_STATUS = ['Shortlisted', 'Invited', 'Tentative', 'Confirmed', 'Declined'];
 const STREAM_STATUS = ['Not started', 'In progress', 'Waiting', 'Blocked', 'Completed'];
 const PNL_STATUS = ['Paid', 'Part paid', 'Due', 'Quoted', 'Requested', 'Estimate', 'TBC', 'Free'];
-const PNL_GROUPS = {Income: ['Booth & Sponsorship Sales', 'Ticket Sales', 'Other Income'], Cost: ['Venue', 'Logistics & Production', 'Marketing & Promotion', 'Manpower & Commission', 'Programme & Speakers', 'F&B', 'Others']};
+const PNL_GROUPS = {Income: ['Booth & Sponsorship Sales', 'Ticket Sales', 'Other Income'], Cost: ['Venue', 'Logistics & Production', 'Marketing & Promotion', 'Manpower & Commission', 'Programme & Speakers', 'F&B', 'Tax (SST)', 'Others']};
 
 const TABS = [['dashboard','Dashboard'],['commercial','Commercial & partnership'],['pnl','P&amp;L'],['programme','Programme & speakers'],['participants','Participant profiling'],['marketing','Marketing performance'],['ops','Operations & workstreams'],['progress','Daily progress'],['settings','Settings']];
 let tab = 'dashboard';
@@ -2226,7 +2226,11 @@ function calcPnl() {
     who.forEach(w => { if (team.has(w.toLowerCase())) commIn += base / who.length * irate / 100; else commOut += base / who.length * rate / 100; }); });
   commOut += sum(p.lines.filter(l => l.kind === 'Income' && l.group === 'Booth & Sponsorship Sales'), 'full') / (1 + SST) * rate / 100;
   const comm = {id: 'auto-comm', kind: 'Cost', group: 'Manpower & Commission', item: `Sponsor closing commission (${fmtN(irate)}% internal team, ${fmtN(rate)}% outsiders, before SST)`, party: 'Sponsor closers', full: Math.round((commIn + commOut) * 100) / 100, paid: num(p.commPaid), status: 'Estimate', auto: true, commIn, commOut};
-  const all = [...auto, ...p.lines, comm];
+  // SST is collected for Customs, not ours: 8% of all sales. Sponsor amounts already include it, so take their 8% back out;
+  // every other income line is before SST, so it is 8% of the amount.
+  const sstAmt = [...auto, ...p.lines.filter(l => l.kind === 'Income')].reduce((t, l) => t + (l.group === 'Booth & Sponsorship Sales' ? num(l.full) - num(l.full) / (1 + SST) : num(l.full) * SST), 0);
+  const sst = {id: 'auto-sst', kind: 'Cost', group: 'Tax (SST)', item: `SST payable to Customs (${fmtN(SST * 100)}% of all sales)`, party: 'Royal Malaysian Customs (JKDM)', full: Math.round(sstAmt * 100) / 100, paid: num(p.sstPaid), status: 'Estimate', auto: true};
+  const all = [...auto, ...p.lines, comm, sst];
   const tot = (kind, group) => { const ls = all.filter(l => l.kind === kind && (!group || l.group === group)); const f = sum(ls, 'full'), pd = sum(ls, 'paid'); return {full: f, paid: pd, bal: sum(ls.filter(l => !blankable(l.full)), l => num(l.full) - num(l.paid))}; };
   const groups = kind => [...new Set([...PNL_GROUPS[kind], ...all.filter(l => l.kind === kind).map(l => l.group)])].filter(g => all.some(l => l.kind === kind && l.group === g));
   const inc = tot('Income'), cost = tot('Cost');
@@ -2247,6 +2251,7 @@ function pnlEdit(P, l) {
       <div class="pacts"><span class="help" style="margin:0">Hiding removes it from the P&amp;L only.</span>${del('delAuto', l.pid).replace('>Remove<', '>Hide<').replace('>Confirm<', '>Confirm hide<')}</div></div>`;
   }
   if (l.id === 'auto-comm') return `<div class="pedit"><p class="help full" style="margin:6px 0 0">Worked out per sponsor from its salespeople in Commercial, before SST: ${fmtRM(l.commIn)} for the internal team, ${fmtRM(l.commOut)} for outsiders. Set the rates and the internal team below the Income vs costs chart.</p><label class="field">Amount paid (RM)${ninp('pnl:commPaid', P.p.commPaid ?? '', 'placeholder="0" data-blank')}</label></div>`;
+  if (l.id === 'auto-sst') return `<div class="pedit"><p class="help full" style="margin:6px 0 0">8% of all income: for booth &amp; sponsorship lines it is the SST already inside the amount, for every other income line it is 8% of the amount. It updates by itself when income changes.</p><label class="field">Amount paid to Customs (RM)${ninp('pnl:sstPaid', P.p.sstPaid ?? '', 'placeholder="0" data-blank')}</label></div>`;
   if (l.auto) return `<div class="pedit"><p class="help full" style="margin:6px 0 0">Calculated automatically from Commercial. Edit it there.</p></div>`;
   const kind = l.kind;
   return `<div class="pedit">
@@ -2294,7 +2299,7 @@ VIEWS.pnl = () => {
       <tr><td colspan="4" class="list-head">Costs</td></tr>${groupRows('Cost')}${sumRow('Total costs', P.cost, true)}
     </tbody></table></div></div></div>
   <div class="section pcols">${pnlList(P, 'Income')}${pnlList(P, 'Cost')}</div>
-  <p class="help">Booth &amp; sponsorship amounts include 8% SST (Commercial value + 8%); all other amounts exclude SST. Lines left blank are striped and not counted. The KLCC refundable security deposit (RM30,000) is not a cost.</p>`;
+  <p class="help">Booth &amp; sponsorship amounts include 8% SST (Commercial value + 8%); all other amounts exclude SST. The SST cost line is 8% of all sales, paid to Customs, so it is counted as a cost. Lines left blank are striped and not counted. The KLCC refundable security deposit (RM30,000) is not a cost.</p>`;
 };
 
 // Operations: workstreams as a board by status; click a card to edit it. Notepad below.
@@ -2349,7 +2354,7 @@ VIEWS.admins = () => {
 const actState = {rows: null, loading: false, msg: '', who: '', sec: '', from: '', to: ''};
 const ACT_SEC = {commercial: 'Commercial', pnl: 'P&L', programme: 'Programme', participants: 'Participants', marketing: 'Marketing', ops: 'Operations', admins: 'Admins'};
 const ACT_LIST = {partners: 'partner', tiers: 'package', islands: 'island', speakers: 'speaker', agenda: 'session', targets: 'segment', days: 'day', streams: 'workstream', entries: 'marketing entry', lines: 'P&L line'};
-const ACT_FIELD = {value: 'deal value', boothNo: 'booth no.', sales1: 'salesperson 1', sales2: 'salesperson 2', dayId: 'day', lpViews: 'LP views', regs: 'registrations', commissionPct: 'outsider commission %', commissionInternalPct: 'internal commission %', internalTeam: 'internal team', commPaid: 'commission paid', cdDate: 'countdown date', cdTime: 'countdown time', cdVenue: 'countdown venue', ov: 'P&L overrides', summary: 'participant summary'};
+const ACT_FIELD = {value: 'deal value', boothNo: 'booth no.', sales1: 'salesperson 1', sales2: 'salesperson 2', dayId: 'day', lpViews: 'LP views', regs: 'registrations', commissionPct: 'outsider commission %', commissionInternalPct: 'internal commission %', internalTeam: 'internal team', commPaid: 'commission paid', sstPaid: 'SST paid', cdDate: 'countdown date', cdTime: 'countdown time', cdVenue: 'countdown venue', ov: 'P&L overrides', summary: 'participant summary'};
 const actField = f => ACT_FIELD[f] || String(f).replace(/([A-Z])/g, ' $1').toLowerCase();
 function actLine(c) {
   const l = ACT_LIST[c.list] || c.list, n = c.name ? ` “${c.name}”` : '';
