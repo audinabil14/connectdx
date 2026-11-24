@@ -339,7 +339,7 @@ body.xt .topbar{display:flex;align-items:center;gap:8px;padding:14px 0;border-bo
 .hb.hold .ht{background:rgba(245,181,71,.16);border:1.5px solid rgba(245,181,71,.55);color:#FFE2AE}
 .hb.org .ht{background:rgba(63,106,246,.24);border:1.5px solid rgba(63,106,246,.7);color:#C7D5FF}
 .hb.na .ht{background:repeating-linear-gradient(45deg,rgba(255,255,255,.05) 0 3px,transparent 3px 8px)}
-.hb:hover .ht,.hb.sel .ht{background:rgba(255,255,255,.22);border-color:#fff}
+.hb:hover .ht,.hb.sel .ht{background:rgba(255,255,255,.22);border-color:#fff !important;border-style:solid !important}
 .hw{position:absolute;height:44px;transform-origin:0 0;border-radius:3px 3px 0 0;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,#151827,#0B0D16);border:1px solid rgba(255,255,255,.12);border-bottom:0}
 .hw::before{content:"";position:absolute;inset:0;opacity:.75;background:linear-gradient(115deg,transparent 30%,rgba(167,123,255,.55) 42%,transparent 50%),linear-gradient(65deg,transparent 52%,rgba(101,208,234,.5) 60%,transparent 68%)}
 .hw::after{content:"";position:absolute;right:0;top:0;bottom:0;width:6px;background:var(--pillar);box-shadow:0 0 10px var(--pillar)}
@@ -1569,6 +1569,18 @@ const FLOOR = [
   {L: 'I', cat: 'Gov Agencies', x: 1365, y: 500, w: 92, h: 138, cols: 2, rows: 3, lx: 1365, ly: 490}
 ];
 const CO_COLS = ['#E4572E', '#2E86AB', '#7B2CBF', '#0F9D58', '#D81B60', '#E08E0B', '#00897B', '#3949AB', '#8D6E63', '#B5179E', '#558B2F', '#546E7A'];
+// One colour per company (same in the flat plan and the 3D hall); companies on the same island never share one.
+function companyColours(B) {
+  const by = new Map(), colOf = new Map(), usedOn = {};
+  Object.values(B).sort((a, b) => a.id[0].localeCompare(b.id[0]) || num(a.id) - num(b.id)).forEach(b => { if (b.partner && b.status !== 'org') { if (!by.has(b.partner)) by.set(b.partner, []); by.get(b.partner).push(b); } });
+  by.forEach((bs, p) => {
+    const used = new Set(bs.flatMap(b => usedOn[b.L] || []));
+    let k = 0; while (k < CO_COLS.length && used.has(k)) k++;
+    k = k % CO_COLS.length; colOf.set(p, CO_COLS[k]);
+    bs.forEach(b => (usedOn[b.L] = usedOn[b.L] || []).push(k));
+  });
+  return colOf;
+}
 const SHORT = {K: 'Extra (open)', E: 'Creative / Marketing', A: 'Sport / Tech', D: 'International', J: '#businessSynergy', F: 'Legal / NGO', G: 'Licensing / Franchise / Retail / OEM', H: 'Financial', I: 'Gov agencies'};
 const boothTokens = s => (String(s || '').toUpperCase().match(/[A-Z]\s*\d{1,2}/g) || []).map(t => t.replace(/\s+/g, ''));
 function islandFor(L, islands) { return islands.find(i => String(i.id).toUpperCase() === L) || islands.find(i => new RegExp('(^|\\s)' + L + '$', 'i').test(String(i.name || '').trim())); }
@@ -1621,13 +1633,7 @@ function floorPlan() {
     }
   });
   // Each company gets its own colour; companies on the same island never share one, so 1- and 2-booth blocks stand apart.
-  const colOf = new Map(), usedOn = {};
-  groups.forEach((bs, p) => {
-    const used = new Set(bs.flatMap(b => usedOn[b.L] || []));
-    let k = 0; while (used.has(k % CO_COLS.length) && k < CO_COLS.length) k++;
-    k = k % CO_COLS.length; colOf.set(p, CO_COLS[k]);
-    bs.forEach(b => { (usedOn[b.L] = usedOn[b.L] || []).push(k); });
-  });
+  const colOf = companyColours(B);
   groups.forEach((bs, p) => {
     const st = bs[0].status, cs = bs.map(b => cell[b.id]), col = colOf.get(p);
     const gst = st === 'sec' ? `fill:${col};stroke:${col}` : `fill:${col};fill-opacity:.28;stroke:${col};stroke-dasharray:5 3`, tst = st === 'sec' ? 'fill:#fff' : `fill:var(--text)`;
@@ -3431,6 +3437,10 @@ function hallMatch(b) { return hall.filter === 'all' || b.status === hall.filter
 // Status words follow the view (Secured / Taken / Occupied); prospects only see names of confirmed partners.
 const HL = () => ({...STATUS_LABEL(), org: 'Organiser'});
 const hallName = b => b.partner && (mode !== 'sales' || b.status === 'sec') ? b.partner : null;
+function hallTint(b, colOf) {
+  const col = b.partner && (b.status === 'sec' || b.status === 'hold') && colOf.get(b.partner); if (!col) return '';
+  return b.status === 'sec' ? ` style="background:${col}D9;border:1.5px solid ${col};box-shadow:0 0 18px ${col}80;color:#fff"` : ` style="background:${col}40;border:1.5px dashed ${col};color:#fff"`;
+}
 function hallSection() {
   const B = calcBooths(), cell = hallCells(), all = Object.values(B);
   const n = st => all.filter(b => b.status === st).length;
@@ -3441,11 +3451,11 @@ function hallSection() {
     ${z(1520, 494, 215, 184, 'Seating<small>300 pax</small>')}${z(690, 364, 150, 130, 'Podcast<small>corner</small>')}${z(918, 364, 92, 70, 'Networking')}${z(1400, 752, 232, 186, 'Business lounge', 'solid')}${z(1648, 886, 104, 52, 'Store')}${z(440, 768, 842, 92, 'Pre-function · Registration')}${z(1545, 356, 170, 86, '', 'solid')}
     <div class="hled" style="left:${1555 - HO.x}px;top:${362 - HO.y}px;width:150px;transform:rotateX(-90deg) translateY(-70px)">CONNECTD&nbsp;<i>X</i></div>`;
   FLOOR.forEach(g => { w += `<div class="hcarpet" style="left:${g.x - HO.x - 6}px;top:${g.y - HO.y - 6}px;width:${g.w + 12}px;height:${g.h + 12}px"></div><div class="hlabel" style="left:${g.x - HO.x}px;top:${g.y - HO.y - 8}px">${esc(g.L)} <span>· ${esc(SHORT[g.L] || g.cat)}</span></div>`; });
-  const labelled = new Set();
+  const labelled = new Set(), colOf = companyColours(B);
   all.forEach(b => {
     const k = cell[b.id]; if (!k) return;
     const m = hallMatch(b) ? ' match' : '', sel = hall.sel && (b.id === hall.sel || (b.partner && B[hall.sel] && B[hall.sel].partner === b.partner)) ? ' sel' : '';
-    w += `<div class="hb ${b.status}${m}${sel}" data-id="${b.id}" style="left:${k.x}px;top:${k.y}px;width:${k.w}px;height:${k.h}px" title="${esc(b.id + ' · ' + HL()[b.status] + (hallName(b) ? ' · ' + (hallName(b).name || '') : ''))}"><div class="ht">${b.id}</div></div>`;
+    w += `<div class="hb ${b.status}${m}${sel}" data-id="${b.id}" style="left:${k.x}px;top:${k.y}px;width:${k.w}px;height:${k.h}px" title="${esc(b.id + ' · ' + HL()[b.status] + (hallName(b) ? ' · ' + (hallName(b).name || '') : ''))}"><div class="ht"${hallTint(b, colOf)}>${b.id}</div></div>`;
     if (b.status === 'sec' || b.status === 'hold' || b.status === 'org') {
       let label = '';
       if (hallName(b) && !labelled.has(b.partner)) { labelled.add(b.partner); label = shortName(b.partner.name); if (label.length > 18) label = label.split(' ').slice(0, 2).join(' '); }
