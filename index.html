@@ -135,7 +135,7 @@ nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:v
 .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted);margin:4px 0 14px}
 .legend span{display:inline-flex;align-items:center;gap:7px}
 .legend i{width:16px;height:16px;border-radius:4px;display:inline-block;border:1.2px solid var(--muted)}
-.legend .sec{background:var(--fill);border-color:var(--fill)}.legend .av{background:var(--card)}
+.legend .sec{background:linear-gradient(90deg,#E4572E 0 33%,#2E86AB 33% 66%,#0F9D58 66%);border-color:transparent}.legend .av{background:var(--card)}
 .legend .hold{background:var(--hold);border:1.5px dashed var(--warn)}
 .legend .na{background:repeating-linear-gradient(45deg,var(--line) 0 2px,var(--stat) 2px 6px);border-color:var(--line)}
 .legend b{color:var(--text)}
@@ -1558,18 +1558,18 @@ const FIN_ONLY = '<div class="empty">Sales and collection figures are visible to
 /* ---------- floor plan ---------- */
 // Geometry traced from the Hall 6 floor plan (units = plan pixels). Each island: grid of cols x rows, booth order row by row.
 const FLOOR = [
-  {L: 'A', cat: 'Sport / Outdoor / Venue / Tech / Construction', x: 510, y: 364, w: 368, h: 46, cols: 8, rows: 1, lx: 510, ly: 354},
-  {L: 'B', cat: 'ECF / Alt. Funding / VC / PE / Inv. Holdings', x: 1048, y: 364, w: 278, h: 46, cols: 6, rows: 1, lx: 1048, ly: 354},
-  {L: 'C', cat: 'NGO / ROS / IPO / Prof. Consultant', x: 478, y: 450, w: 92, h: 92, cols: 2, rows: 2, lx: 478, ly: 440},
-  {L: 'D', cat: 'International', x: 610, y: 450, w: 92, h: 92, cols: 2, rows: 2, lx: 610, ly: 440},
-  {L: 'E', cat: 'Creative / Marketing', x: 740, y: 450, w: 138, h: 92, cols: 3, rows: 2, lx: 740, ly: 440},
-  {L: 'J', cat: '#businessSynergy', org: true, x: 918, y: 548, w: 92, h: 138, cols: 2, rows: 3, lx: 918, ly: 538},
-  {L: 'F', cat: 'Legal / Trademark IP / Cosec / Accounting', x: 1048, y: 450, w: 278, h: 92, cols: 6, rows: 2, lx: 1048, ly: 440},
-  {L: 'I', cat: 'Gov Agencies', x: 1365, y: 450, w: 92, h: 228, cols: 2, rows: 5, lx: 1365, ly: 440},
-  {L: 'G', cat: 'Licensing / Franchising / Retail / OEM / Manufacturing', x: 510, y: 582, w: 368, h: 92, cols: 8, rows: 2, lx: 510, ly: 572},
-  {L: 'H', cat: 'Financial Institution', x: 1048, y: 582, w: 278, h: 92, cols: 6, rows: 2, lx: 1048, ly: 572}
+  {L: 'K', cat: 'Extra (open to any category)', x: 510, y: 364, w: 92, h: 92, cols: 2, rows: 2, lx: 510, ly: 354},
+  {L: 'E', cat: 'Creative / Marketing', x: 466, y: 548, w: 92, h: 92, cols: 2, rows: 2, lx: 466, ly: 538},
+  {L: 'A', cat: 'Sport / Outdoor / Venue / Tech / Construction', x: 636, y: 548, w: 92, h: 92, cols: 2, rows: 2, lx: 636, ly: 538},
+  {L: 'D', cat: 'International', x: 786, y: 548, w: 92, h: 92, cols: 2, rows: 2, lx: 786, ly: 538},
+  {L: 'J', cat: '#businessSynergy', org: true, x: 918, y: 460, w: 92, h: 138, cols: 2, rows: 3, lx: 918, ly: 450},
+  {L: 'F', cat: 'Legal / Trademark IP / Cosec / Accounting / NGO / ROS / Prof. Consultant', x: 1048, y: 400, w: 278, h: 92, cols: 6, rows: 2, lx: 1048, ly: 390},
+  {L: 'G', cat: 'Licensing / Franchising / Retail / OEM / Manufacturing', x: 1048, y: 548, w: 278, h: 92, cols: 6, rows: 2, lx: 1048, ly: 538},
+  {L: 'H', cat: 'Financial Institution', x: 1365, y: 380, w: 92, h: 92, cols: 2, rows: 2, lx: 1365, ly: 370},
+  {L: 'I', cat: 'Gov Agencies', x: 1365, y: 500, w: 92, h: 138, cols: 2, rows: 3, lx: 1365, ly: 490}
 ];
-const SHORT = {A: 'Sport / Tech / Construction', B: 'Funding / VC / PE', C: 'NGO / Consultants', D: 'International', E: 'Creative / Marketing', J: '#businessSynergy', F: 'Legal / IP / Accounting', I: 'Gov agencies', G: 'Licensing / Franchise / Retail / OEM', H: 'Financial institutions'};
+const CO_COLS = ['#E4572E', '#2E86AB', '#7B2CBF', '#0F9D58', '#D81B60', '#E08E0B', '#00897B', '#3949AB', '#8D6E63', '#B5179E', '#558B2F', '#546E7A'];
+const SHORT = {K: 'Extra (open)', E: 'Creative / Marketing', A: 'Sport / Tech', D: 'International', J: '#businessSynergy', F: 'Legal / NGO', G: 'Licensing / Franchise / Retail / OEM', H: 'Financial', I: 'Gov agencies'};
 const boothTokens = s => (String(s || '').toUpperCase().match(/[A-Z]\s*\d{1,2}/g) || []).map(t => t.replace(/\s+/g, ''));
 function islandFor(L, islands) { return islands.find(i => String(i.id).toUpperCase() === L) || islands.find(i => new RegExp('(^|\\s)' + L + '$', 'i').test(String(i.name || '').trim())); }
 function calcBooths() {
@@ -1601,7 +1601,7 @@ function floorPlan() {
   <text class="zone-t" x="860" y="820">Pre-function</text>
   <rect class="zone" x="1545" y="356" width="170" height="86" rx="6"/><text class="zone-t" x="1630" y="388">Stage</text><text class="zone-t" x="1630" y="406" style="font-weight:500">36'W × 16'L</text><text class="zone-t" x="1630" y="424" style="font-weight:500">LED screen 6m × 4m</text>
   <rect class="zone" x="1520" y="494" width="215" height="184" rx="6"/><text class="zone-t" x="1627" y="582">Seating</text><text class="zone-t" x="1627" y="600" style="font-weight:500">300 pax</text>
-  <rect class="zone" x="918" y="364" width="92" height="152" rx="6"/><text class="zone-t" x="964" y="436">Podcast</text><text class="zone-t" x="964" y="452">corner</text>
+  <rect class="zone" x="690" y="364" width="150" height="130" rx="6"/><text class="zone-t" x="765" y="426">Podcast</text><text class="zone-t" x="765" y="442">corner</text><rect class="zone" x="918" y="364" width="92" height="70" rx="6"/><text class="zone-t" x="964" y="403">Networking</text>
   <rect class="zone" x="1648" y="886" width="104" height="52" rx="6"/><text class="zone-t" x="1700" y="916">Storeroom</text>
   <rect class="zone" x="1400" y="752" width="232" height="186" rx="6"/><text class="zone-t" x="1516" y="850">Business lounge</text>
   <path class="arrow" d="M1006 806 l14 -14 l14 14 h-8 v12 h-12 v-12 z M1044 806 l14 -14 l14 14 h-8 v12 h-12 v-12 z"/><text class="zone-t" x="1039" y="838" style="fill:var(--danger)">Entrance</text>
@@ -1620,22 +1620,31 @@ function floorPlan() {
       svg += `<g class="booth ${b.status}" data-booth="${b.id}" tabindex="0" role="button" aria-label="Booth ${b.id}, ${boothStatusText(b)}"><rect x="${c.x + 1}" y="${c.y + 1}" width="${c.w - 2}" height="${c.h - 2}" rx="4"/><text x="${c.x + c.w / 2}" y="${c.y + c.h / 2}">${b.id}</text></g>`;
     }
   });
+  // Each company gets its own colour; companies on the same island never share one, so 1- and 2-booth blocks stand apart.
+  const colOf = new Map(), usedOn = {};
   groups.forEach((bs, p) => {
-    const st = bs[0].status, cs = bs.map(b => cell[b.id]);
+    const used = new Set(bs.flatMap(b => usedOn[b.L] || []));
+    let k = 0; while (used.has(k % CO_COLS.length) && k < CO_COLS.length) k++;
+    k = k % CO_COLS.length; colOf.set(p, CO_COLS[k]);
+    bs.forEach(b => { (usedOn[b.L] = usedOn[b.L] || []).push(k); });
+  });
+  groups.forEach((bs, p) => {
+    const st = bs[0].status, cs = bs.map(b => cell[b.id]), col = colOf.get(p);
+    const gst = st === 'sec' ? `fill:${col};stroke:${col}` : `fill:${col};fill-opacity:.28;stroke:${col};stroke-dasharray:5 3`, tst = st === 'sec' ? 'fill:#fff' : `fill:var(--text)`;
     const x0 = Math.min(...cs.map(c => c.x)), y0 = Math.min(...cs.map(c => c.y)), x1 = Math.max(...cs.map(c => c.x + c.w)), y1 = Math.max(...cs.map(c => c.y + c.h));
     const solid = Math.abs(cs.reduce((a, c) => a + c.w * c.h, 0) - (x1 - x0) * (y1 - y0)) < 1;
     const box = solid ? {x: x0, y: y0, w: x1 - x0, h: y1 - y0} : cs[0];
-    svg += solid ? `<rect class="grp ${st}" x="${x0 + 1}" y="${y0 + 1}" width="${x1 - x0 - 2}" height="${y1 - y0 - 2}" rx="5"/>` : cs.map(c => `<rect class="grp ${st}" x="${c.x + 1}" y="${c.y + 1}" width="${c.w - 2}" height="${c.h - 2}" rx="5"/>`).join('');
-    bs.forEach(b => { const c = cell[b.id]; svg += `<g class="booth gcell ${b.status}" data-booth="${b.id}" tabindex="0" role="button" aria-label="Booth ${b.id}, ${boothStatusText(b)}, ${esc(p.name || 'partner')}"><rect x="${c.x + 1}" y="${c.y + 1}" width="${c.w - 2}" height="${c.h - 2}" rx="5"/><text class="bid" x="${c.x + 5}" y="${c.y + 5}">${b.id}</text></g>`; });
+    svg += solid ? `<rect class="grp ${st}" style="${gst}" x="${x0 + 1}" y="${y0 + 1}" width="${x1 - x0 - 2}" height="${y1 - y0 - 2}" rx="5"/>` : cs.map(c => `<rect class="grp ${st}" style="${gst}" x="${c.x + 1}" y="${c.y + 1}" width="${c.w - 2}" height="${c.h - 2}" rx="5"/>`).join('');
+    bs.forEach(b => { const c = cell[b.id]; svg += `<g class="booth gcell ${b.status}" data-booth="${b.id}" tabindex="0" role="button" aria-label="Booth ${b.id}, ${boothStatusText(b)}, ${esc(p.name || 'partner')}"><rect x="${c.x + 1}" y="${c.y + 1}" width="${c.w - 2}" height="${c.h - 2}" rx="5"/><text class="bid" style="${tst}" x="${c.x + 5}" y="${c.y + 5}">${b.id}</text></g>`; });
     const fs = box.w >= 90 && box.h >= 90 ? 12 : box.w >= 90 || box.h >= 90 ? 10.5 : 9, lh = fs * 1.15;
     const lines = wrapName(shortName(p.name), Math.floor((box.w - 6) / (fs * 0.6)), Math.max(1, Math.floor((box.h - 16) / lh)));
     const cy = box.y + box.h / 2 + 4 - (lines.length - 1) * lh / 2;
-    svg += `<text class="gname ${st}" style="font-size:${fs}px">${lines.map((l, i) => `<tspan x="${box.x + box.w / 2}" y="${cy + i * lh}">${esc(l)}</tspan>`).join('')}</text>`;
+    svg += `<text class="gname ${st}" style="font-size:${fs}px;${tst}">${lines.map((l, i) => `<tspan x="${box.x + box.w / 2}" y="${cy + i * lh}">${esc(l)}</tspan>`).join('')}</text>`;
   });
   svg += `</svg>`;
   const SL = STATUS_LABEL();
   const list = [...groups.entries()].map(([p, bs]) => ({p, bs, st: bs[0].status})).sort((a, b) => b.bs.length - a.bs.length || (a.st === 'sec' ? 0 : 1) - (b.st === 'sec' ? 0 : 1) || String(a.p.name).localeCompare(String(b.p.name)));
-  const listHtml = list.length ? `<div class="list-head" style="margin-top:18px">Booths by company</div><div class="tbl-wrap"><table class="tbl c-tbl"><thead><tr><th>Company</th><th>Booths</th><th style="width:90px">No. of booths</th><th style="width:110px">Status</th></tr></thead><tbody>${list.map(x => `<tr><td><b>${esc(x.p.name || 'Unnamed partner')}</b></td><td>${esc(boothRanges(x.bs.map(b => b.id)))}${x.bs.some(b => b.tbc) ? ' <span class="muted">· placed automatically</span>' : ''}</td><td>${x.bs.length}</td><td><span class="st-dot ${x.st}"></span>${SL[x.st]}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const listHtml = list.length ? `<div class="list-head" style="margin-top:18px">Booths by company</div><div class="tbl-wrap"><table class="tbl c-tbl"><thead><tr><th>Company</th><th>Booths</th><th style="width:90px">No. of booths</th><th style="width:110px">Status</th></tr></thead><tbody>${list.map(x => `<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:middle;background:${colOf.get(x.p)}"></i><b>${esc(x.p.name || 'Unnamed partner')}</b></td><td>${esc(boothRanges(x.bs.map(b => b.id)))}${x.bs.some(b => b.tbc) ? ' <span class="muted">· placed automatically</span>' : ''}</td><td>${x.bs.length}</td><td><span class="st-dot ${x.st}"></span>${SL[x.st]}</td></tr>`).join('')}</tbody></table></div>` : '';
   return `<div class="legend"><span><i class="av"></i>${SL.av} <b>${n('av')}</b></span><span><i class="sec"></i>${SL.sec} <b>${n('sec')}</b></span>${n('hold') ? `<span><i class="hold"></i>${SL.hold} <b>${n('hold')}</b></span>` : ''}${n('org') ? `<span><i class="org"></i>${SL.org} <b>${n('org')}</b></span>` : ''}${n('na') ? `<span><i class="na"></i>${SL.na} <b>${n('na')}</b></span>` : ''}<span style="margin-left:auto">Hover or tap a booth for details</span></div><div class="floor-wrap">${svg}</div>${listHtml}`;
 }
 const shortName = s => String(s || 'Partner').replace(/\b(sdn\.?\s*bhd\.?|berhad|bhd\.?|plt)\b/gi, '').replace(/\(\s*m\s*\)/gi, '').replace(/\s+/g, ' ').trim() || 'Partner';
@@ -3372,7 +3381,7 @@ function renderShell() {
 // The view (angle, zoom, filter, selected booth) survives re-renders and live updates.
 const hall = {spin: -24, tilt: 57, zoom: .8, filter: 'all', sel: null, names: true, zones: true, drag: null, moved: false};
 const HO = {x: 430, y: 290}; // plan origin, so the hall starts at 0,0
-const PILLAR = {A: '#A77BFF', B: '#65D0EA', C: '#FF6F91', D: '#65D0EA', E: '#A77BFF', F: '#FF6F91', G: '#A77BFF', H: '#65D0EA', I: '#65D0EA', J: '#3F6AF6'};
+const PILLAR = {A: '#A77BFF', B: '#65D0EA', C: '#FF6F91', D: '#65D0EA', E: '#A77BFF', F: '#FF6F91', G: '#A77BFF', H: '#65D0EA', I: '#65D0EA', J: '#3F6AF6', K: '#FF6F91'};
 function hallCells() {
   const cell = {};
   FLOOR.forEach(g => { const bw = g.w / g.cols, bh = g.h / g.rows; for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) cell[g.L + (r * g.cols + c + 1)] = {x: g.x - HO.x + c * bw, y: g.y - HO.y + r * bh, w: bw, h: bh, r, c, g}; });
@@ -3429,7 +3438,7 @@ function hallSection() {
   const z = (x, y, w, ht, label, cls = '') => `<div class="hzone ${cls}" style="left:${x - HO.x}px;top:${y - HO.y}px;width:${w}px;height:${ht}px">${label}</div>`;
   let w = `<div class="hfloor"></div>
     <div class="htitle" style="left:${640 - HO.x}px;top:${328 - HO.y}px">HALL 6A</div><div class="htitle" style="left:${1110 - HO.x}px;top:${328 - HO.y}px">HALL 6B</div><div class="htitle" style="left:${1580 - HO.x}px;top:${470 - HO.y}px">HALL 6C</div>
-    ${z(1520, 494, 215, 184, 'Seating<small>300 pax</small>')}${z(918, 364, 92, 152, 'Podcast<small>corner</small>')}${z(1400, 752, 232, 186, 'Business lounge', 'solid')}${z(1648, 886, 104, 52, 'Store')}${z(440, 768, 842, 92, 'Pre-function · Registration')}${z(1545, 356, 170, 86, '', 'solid')}
+    ${z(1520, 494, 215, 184, 'Seating<small>300 pax</small>')}${z(690, 364, 150, 130, 'Podcast<small>corner</small>')}${z(918, 364, 92, 70, 'Networking')}${z(1400, 752, 232, 186, 'Business lounge', 'solid')}${z(1648, 886, 104, 52, 'Store')}${z(440, 768, 842, 92, 'Pre-function · Registration')}${z(1545, 356, 170, 86, '', 'solid')}
     <div class="hled" style="left:${1555 - HO.x}px;top:${362 - HO.y}px;width:150px;transform:rotateX(-90deg) translateY(-70px)">CONNECTD&nbsp;<i>X</i></div>`;
   FLOOR.forEach(g => { w += `<div class="hcarpet" style="left:${g.x - HO.x - 6}px;top:${g.y - HO.y - 6}px;width:${g.w + 12}px;height:${g.h + 12}px"></div><div class="hlabel" style="left:${g.x - HO.x}px;top:${g.y - HO.y - 8}px">${esc(g.L)} <span>· ${esc(SHORT[g.L] || g.cat)}</span></div>`; });
   const labelled = new Set();
