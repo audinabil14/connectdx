@@ -135,8 +135,8 @@ nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:v
 .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted);margin:4px 0 14px}
 .legend span{display:inline-flex;align-items:center;gap:7px}
 .legend i{width:16px;height:16px;border-radius:4px;display:inline-block;border:1.2px solid var(--muted)}
-.legend .sec{background:linear-gradient(90deg,#E4572E 0 33%,#2E86AB 33% 66%,#0F9D58 66%);border-color:transparent}.legend .av{background:var(--card)}
-.legend .hold{background:var(--hold);border:1.5px dashed var(--warn)}
+.legend .sec{background:#2E86AB;border-color:#2E86AB}.legend .av{background:var(--card)}
+.legend .hold{background:transparent;border:1.5px dashed var(--muted)}
 .legend .na{background:repeating-linear-gradient(45deg,var(--line) 0 2px,var(--stat) 2px 6px);border-color:var(--line)}
 .legend b{color:var(--text)}
 .boothtip{position:fixed;z-index:20;pointer-events:none;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:14px 16px;width:250px;box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:13px;line-height:1.45;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s}
@@ -1568,17 +1568,12 @@ const FLOOR = [
   {L: 'H', cat: 'Financial Institution', x: 1365, y: 380, w: 92, h: 92, cols: 2, rows: 2, lx: 1365, ly: 370},
   {L: 'I', cat: 'Gov Agencies', x: 1365, y: 500, w: 92, h: 138, cols: 2, rows: 3, lx: 1365, ly: 490}
 ];
-const CO_COLS = ['#E4572E', '#2E86AB', '#7B2CBF', '#0F9D58', '#D81B60', '#E08E0B', '#00897B', '#3949AB', '#8D6E63', '#B5179E', '#558B2F', '#546E7A'];
-// One colour per company (same in the flat plan and the 3D hall); companies on the same island never share one.
+// Two colours only: companies with one booth vs companies with two or more.
+const CO_ONE = '#2E86AB', CO_MULTI = '#E4572E';
 function companyColours(B) {
-  const by = new Map(), colOf = new Map(), usedOn = {};
-  Object.values(B).sort((a, b) => a.id[0].localeCompare(b.id[0]) || num(a.id) - num(b.id)).forEach(b => { if (b.partner && b.status !== 'org') { if (!by.has(b.partner)) by.set(b.partner, []); by.get(b.partner).push(b); } });
-  by.forEach((bs, p) => {
-    const used = new Set(bs.flatMap(b => usedOn[b.L] || []));
-    let k = 0; while (k < CO_COLS.length && used.has(k)) k++;
-    k = k % CO_COLS.length; colOf.set(p, CO_COLS[k]);
-    bs.forEach(b => (usedOn[b.L] = usedOn[b.L] || []).push(k));
-  });
+  const n = new Map(), colOf = new Map();
+  Object.values(B).forEach(b => { if (b.partner && b.status !== 'org') n.set(b.partner, (n.get(b.partner) || 0) + 1); });
+  n.forEach((c, p) => colOf.set(p, c > 1 ? CO_MULTI : CO_ONE));
   return colOf;
 }
 const SHORT = {K: 'Extra (open)', E: 'Creative / Marketing', A: 'Sport / Tech', D: 'International', J: '#businessSynergy', F: 'Legal / NGO', G: 'Licensing / Franchise / Retail / OEM', H: 'Financial', I: 'Gov agencies'};
@@ -1651,7 +1646,7 @@ function floorPlan() {
   const SL = STATUS_LABEL();
   const list = [...groups.entries()].map(([p, bs]) => ({p, bs, st: bs[0].status})).sort((a, b) => b.bs.length - a.bs.length || (a.st === 'sec' ? 0 : 1) - (b.st === 'sec' ? 0 : 1) || String(a.p.name).localeCompare(String(b.p.name)));
   const listHtml = list.length ? `<div class="list-head" style="margin-top:18px">Booths by company</div><div class="tbl-wrap"><table class="tbl c-tbl"><thead><tr><th>Company</th><th>Booths</th><th style="width:90px">No. of booths</th><th style="width:110px">Status</th></tr></thead><tbody>${list.map(x => `<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:middle;background:${colOf.get(x.p)}"></i><b>${esc(x.p.name || 'Unnamed partner')}</b></td><td>${esc(boothRanges(x.bs.map(b => b.id)))}${x.bs.some(b => b.tbc) ? ' <span class="muted">· placed automatically</span>' : ''}</td><td>${x.bs.length}</td><td><span class="st-dot ${x.st}"></span>${SL[x.st]}</td></tr>`).join('')}</tbody></table></div>` : '';
-  return `<div class="legend"><span><i class="av"></i>${SL.av} <b>${n('av')}</b></span><span><i class="sec"></i>${SL.sec} <b>${n('sec')}</b></span>${n('hold') ? `<span><i class="hold"></i>${SL.hold} <b>${n('hold')}</b></span>` : ''}${n('org') ? `<span><i class="org"></i>${SL.org} <b>${n('org')}</b></span>` : ''}${n('na') ? `<span><i class="na"></i>${SL.na} <b>${n('na')}</b></span>` : ''}<span style="margin-left:auto">Hover or tap a booth for details</span></div><div class="floor-wrap">${svg}</div>${listHtml}`;
+  return `<div class="legend"><span><i class="av"></i>${SL.av} <b>${n('av')}</b></span><span><i class="sec"></i>${SL.sec} <b>${n('sec')}</b></span>${n('hold') ? `<span><i class="hold"></i>${SL.hold} <b>${n('hold')}</b></span>` : ''}${n('org') ? `<span><i class="org"></i>${SL.org} <b>${n('org')}</b></span>` : ''}${n('na') ? `<span><i class="na"></i>${SL.na} <b>${n('na')}</b></span>` : ''}<span><i style="background:#2E86AB;border-color:#2E86AB"></i>1 booth</span><span><i style="background:#E4572E;border-color:#E4572E"></i>2+ booths</span><span style="margin-left:auto">Hover or tap a booth for details</span></div><div class="floor-wrap">${svg}</div>${listHtml}`;
 }
 const shortName = s => String(s || 'Partner').replace(/\b(sdn\.?\s*bhd\.?|berhad|bhd\.?|plt)\b/gi, '').replace(/\(\s*m\s*\)/gi, '').replace(/\s+/g, ' ').trim() || 'Partner';
 function wrapName(s, max, maxLines) {
@@ -3471,7 +3466,7 @@ function hallSection() {
     <div class="hfloat hpanel" id="hcard">${hallCard(B)}</div>
     <div class="hcompass"><i></i><b>HALL 6</b><small id="hang">${hall.spin}°</small></div>
     <div class="htools"><button data-hv="zin" title="Zoom in" aria-label="Zoom in">+</button><button data-hv="zout" title="Zoom out" aria-label="Zoom out">−</button><button data-hv="rl" title="Turn left" aria-label="Turn left">⟲</button><button data-hv="rr" title="Turn right" aria-label="Turn right">⟳</button><button data-hv="flat" title="Top view" aria-label="Top view">⬒</button></div>
-    <div class="hlegend hpanel"><span><i style="background:var(--cyan)"></i>${L.sec}</span><span><i style="background:var(--amber)"></i>${L.hold}</span><span><i style="background:var(--blue)"></i>${L.org}</span><span><i style="background:#3A4052"></i>${L.av}</span></div>
+    <div class="hlegend hpanel"><span><i style="background:#2E86AB"></i>1 booth</span><span><i style="background:#E4572E"></i>2+ booths</span><span><i style="background:transparent;border:1.5px dashed var(--muted)"></i>${L.hold} (dashed)</span><span><i style="background:var(--blue)"></i>${L.org}</span><span><i style="background:#3A4052"></i>${L.av}</span></div>
     <div class="hhint">Drag to turn and tilt · click a booth for details</div>
   </section>`;
   return h;
