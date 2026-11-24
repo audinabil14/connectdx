@@ -353,7 +353,11 @@ body.xt .topbar{display:flex;align-items:center;gap:8px;padding:14px 0;border-bo
 /* overlays */
 .hpanel{background:rgba(20,24,36,.82);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .hfloat{position:absolute;left:16px;top:16px;width:300px;padding:16px;z-index:3;display:flex;flex-direction:column;gap:12px;cursor:default}
-.hfloat .ft{display:flex;align-items:flex-start;gap:10px}
+.hfloat .ft{display:flex;align-items:flex-start;gap:10px;padding-right:22px}
+.hfloat:empty{display:none}.hfloat:not(:empty){animation:hpop .18s ease-out}
+@keyframes hpop{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
+.hclose{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);font-size:17px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.hclose:hover{background:rgba(255,255,255,.16)}
 .hthumb{width:44px;height:44px;border-radius:10px;flex:none;background:linear-gradient(115deg,#151827 30%,rgba(167,123,255,.8) 45%,#151827 60%),#151827;border:1px solid var(--line2);display:grid;place-items:center;font:900 8px Montserrat,sans-serif;color:#fff;overflow:hidden}
 .hthumb img{width:100%;height:100%;object-fit:contain;background:#fff}
 .hfloat h3{font:700 15px Montserrat,sans-serif;line-height:1.25;margin:0}
@@ -1764,7 +1768,7 @@ function hideTip() { if (tipEl) tipEl.classList.remove('show'); document.querySe
 document.addEventListener('mousemove', e => { if (pinned) return; const g = e.target.closest && e.target.closest('.floor .booth'); if (g) showTip(g, e.clientX, e.clientY); else if (tipEl && tipEl.classList.contains('show')) hideTip(); });
 document.addEventListener('focusin', e => { const g = e.target.closest && e.target.closest('.floor .booth'); if (g) { const r = g.getBoundingClientRect(); showTip(g, r.right, r.top); } });
 document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('.floor .booth')) hideTip(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideTip(); if (typeof hall !== 'undefined' && hall.sel) selectBooth(null); } });
 addEventListener('scroll', () => { if (tipEl && tipEl.classList.contains('show')) hideTip(); }, {passive: true});
 
 /* ---------- countdown ---------- */
@@ -3406,11 +3410,11 @@ function wallHtml(k, cls, label) {
 const partnerBooths = (B, p) => Object.values(B).filter(x => x.partner === p).map(x => x.id);
 function hallCard(B) {
   const b = B[hall.sel];
-  if (!b) return `<div class="ft"><div class="hthumb">CNTD X</div><div><h3>Click a booth</h3><span class="hbadge av">Hall 6 · ${Object.keys(B).length} booths</span></div></div><div class="hrow"><span>Drag the hall to turn it</span></div>`;
+  if (!b) return '';
   const p = hallName(b), g = FLOOR.find(f => f.L === b.L), team = mode === 'team';
   const title = p ? (p.name || 'Unnamed partner') : b.status === 'org' ? '#businessSynergy' : 'Booth ' + b.id;
   const thumb = p && p.logo ? `<img src="${esc(logoSrc(p.logo))}" alt="" onerror="this.remove()">` : 'CNTD X';
-  let h = `<div class="ft"><div class="hthumb">${thumb}</div><div><h3>${esc(title)}</h3><span class="hbadge ${b.status}">${HL()[b.status]}</span></div></div>`;
+  let h = `<button class="hclose" data-hclose title="Close" aria-label="Close">×</button><div class="ft"><div class="hthumb">${thumb}</div><div><h3>${esc(title)}</h3><span class="hbadge ${b.status}">${HL()[b.status]}</span></div></div>`;
   h += `<div class="hrow"><span>Island</span><b>${esc(b.L)} · ${esc(SHORT[b.L] || (g && g.cat) || '')}</b></div>`;
   if (p) {
     h += `<div class="hmini"><div><small>Booths</small><b>${esc(boothRanges(partnerBooths(B, p)))}</b></div><div><small>Package</small><b>${esc((b.tier || '–').replace(/ Partner$/, ''))}</b></div></div>`;
@@ -3463,7 +3467,7 @@ function hallSection() {
     <div class="htg"><label><input type="checkbox" id="hNames" ${hall.names ? 'checked' : ''}><span class="hsw"></span>Show names</label><label><input type="checkbox" id="hZones" ${hall.zones ? 'checked' : ''}><span class="hsw"></span>Show zones</label></div></div>
   <section class="stage" aria-label="Hall 6 booth layout in 3D. Drag to turn it, click a booth for details.">
     <div class="hworld${dim ? ' dim' : ''}${hall.names ? '' : ' nonames'}${hall.zones ? '' : ' nozones'}" id="hworld" style="--spin:${hall.spin}deg;--tilt:${hall.tilt}deg;--zoom:${hall.zoom}">${w}</div>
-    <div class="hfloat hpanel" id="hcard">${hallCard(B)}</div>
+    <div class="hfloat hpanel" id="hcard" role="dialog" aria-label="Booth details">${hallCard(B)}</div>
     <div class="hcompass"><i></i><b>HALL 6</b><small id="hang">${hall.spin}°</small></div>
     <div class="htools"><button data-hv="zin" title="Zoom in" aria-label="Zoom in">+</button><button data-hv="zout" title="Zoom out" aria-label="Zoom out">−</button><button data-hv="rl" title="Turn left" aria-label="Turn left">⟲</button><button data-hv="rr" title="Turn right" aria-label="Turn right">⟳</button><button data-hv="flat" title="Top view" aria-label="Top view">⬒</button></div>
     <div class="hlegend hpanel"><span><i style="background:#2E86AB"></i>1 booth</span><span><i style="background:#E4572E"></i>2+ booths</span><span><i style="background:transparent;border:1.5px dashed var(--muted)"></i>${L.hold} (dashed)</span><span><i style="background:var(--blue)"></i>${L.org}</span><span><i style="background:#3A4052"></i>${L.av}</span></div>
@@ -3517,6 +3521,7 @@ document.addEventListener('click', e => {
   if (!e.target.closest) return;
   const hb = e.target.closest('.hb[data-id]');
   if (hb) { if (!hall.moved) selectBooth(hb.dataset.id); return; }
+  if (e.target.closest('[data-hclose]')) { selectBooth(null); return; }
   const f = e.target.closest('[data-hf]');
   if (f) {
     hall.filter = f.dataset.hf;
