@@ -1562,15 +1562,15 @@ const FIN_ONLY = '<div class="empty">Sales and collection figures are visible to
 /* ---------- floor plan ---------- */
 // Geometry traced from the Hall 6 floor plan (units = plan pixels). Each island: grid of cols x rows, booth order row by row.
 const FLOOR = [
-  {L: 'K', cat: 'Extra (open to any category)', x: 510, y: 364, w: 92, h: 92, cols: 2, rows: 2, lx: 510, ly: 354},
-  {L: 'E', cat: 'Creative / Marketing', x: 466, y: 548, w: 92, h: 92, cols: 2, rows: 2, lx: 466, ly: 538},
-  {L: 'A', cat: 'Sport / Outdoor / Venue / Tech / Construction', x: 636, y: 548, w: 92, h: 92, cols: 2, rows: 2, lx: 636, ly: 538},
-  {L: 'D', cat: 'International', x: 786, y: 548, w: 92, h: 92, cols: 2, rows: 2, lx: 786, ly: 538},
-  {L: 'J', cat: '#businessSynergy', org: true, x: 918, y: 460, w: 92, h: 138, cols: 2, rows: 3, lx: 918, ly: 450},
-  {L: 'F', cat: 'Legal / Trademark IP / Cosec / Accounting / NGO / ROS / Prof. Consultant', x: 1048, y: 400, w: 278, h: 92, cols: 6, rows: 2, lx: 1048, ly: 390},
-  {L: 'G', cat: 'Licensing / Franchising / Retail / OEM / Manufacturing', x: 1048, y: 548, w: 278, h: 92, cols: 6, rows: 2, lx: 1048, ly: 538},
-  {L: 'H', cat: 'Financial Institution', x: 1365, y: 380, w: 92, h: 92, cols: 2, rows: 2, lx: 1365, ly: 370},
-  {L: 'I', cat: 'Gov Agencies', x: 1365, y: 500, w: 92, h: 138, cols: 2, rows: 3, lx: 1365, ly: 490}
+  {L: 'A', cat: 'Extra (open to any category)', x: 475, y: 425, w: 94, h: 94, cols: 2, rows: 2, lx: 475, ly: 415},
+  {L: 'B', cat: 'Legal / Trademark IP / Cosec / Accounting / NGO / ROS / Prof. Consultant', x: 1040, y: 425, w: 282, h: 94, cols: 6, rows: 2, lx: 1040, ly: 415},
+  {L: 'C', cat: 'Financial Institution', x: 1369, y: 385, w: 94, h: 94, cols: 2, rows: 2, lx: 1369, ly: 375},
+  {L: 'D', cat: 'Creative / Marketing', x: 475, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 475, ly: 570},
+  {L: 'E', cat: 'Sport / Outdoor / Venue / Tech / Construction', x: 617, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 617, ly: 570},
+  {L: 'F', cat: 'International', x: 758, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 758, ly: 570},
+  {L: 'G', cat: '#businessSynergy', org: true, size: '6m × 6m', x: 899, y: 580, w: 94, h: 94, cols: 1, rows: 1, lx: 899, ly: 570},
+  {L: 'H', cat: 'Licensing / Franchising / Retail / OEM / Manufacturing', x: 1040, y: 580, w: 282, h: 94, cols: 6, rows: 2, lx: 1040, ly: 570},
+  {L: 'I', cat: 'Gov Agencies', x: 1369, y: 533, w: 94, h: 141, cols: 2, rows: 3, lx: 1369, ly: 523}
 ];
 // Two colours only: companies with one booth vs companies with two or more.
 const CO_ONE = '#2E86AB', CO_MULTI = '#E4572E';
@@ -1580,7 +1580,7 @@ function companyColours(B) {
   n.forEach((c, p) => colOf.set(p, c > 1 ? CO_MULTI : CO_ONE));
   return colOf;
 }
-const SHORT = {K: 'Extra (open)', E: 'Creative / Marketing', A: 'Sport / Tech', D: 'International', J: '#businessSynergy', F: 'Legal / NGO', G: 'Licensing / Franchise / Retail / OEM', H: 'Financial', I: 'Gov agencies'};
+const SHORT = {A: 'Extra (open)', B: 'Legal / NGO', C: 'Financial', D: 'Creative / Marketing', E: 'Sport / Tech', F: 'International', G: '#businessSynergy', H: 'Licensing / Franchise / Retail / OEM', I: 'Gov agencies'};
 const boothTokens = s => (String(s || '').toUpperCase().match(/[A-Z]\s*\d{1,2}/g) || []).map(t => t.replace(/\s+/g, ''));
 function islandFor(L, islands) { return islands.find(i => String(i.id).toUpperCase() === L) || islands.find(i => new RegExp('(^|\\s)' + L + '$', 'i').test(String(i.name || '').trim())); }
 function calcBooths() {
@@ -1610,11 +1610,11 @@ function floorPlan() {
   <path class="zone" d="M440 768 H1282 V860 H440 Z" style="stroke-dasharray:none;fill:var(--bg)"/>
   <text class="hall-t" x="660" y="310">HALL 6A</text><text class="hall-t" x="1075" y="310">HALL 6B</text><text class="hall-t" x="1555" y="310">HALL 6C</text>
   <text class="zone-t" x="860" y="820">Pre-function</text>
-  <rect class="zone" x="1545" y="356" width="170" height="86" rx="6"/><text class="zone-t" x="1630" y="388">Stage</text><text class="zone-t" x="1630" y="406" style="font-weight:500">36'W × 16'L</text><text class="zone-t" x="1630" y="424" style="font-weight:500">LED screen 6m × 4m</text>
-  <rect class="zone" x="1520" y="494" width="215" height="184" rx="6"/><text class="zone-t" x="1627" y="582">Seating</text><text class="zone-t" x="1627" y="600" style="font-weight:500">300 pax</text>
-  <rect class="zone" x="690" y="364" width="150" height="130" rx="6"/><text class="zone-t" x="765" y="426">Podcast</text><text class="zone-t" x="765" y="442">corner</text><rect class="zone" x="918" y="364" width="92" height="70" rx="6"/><text class="zone-t" x="964" y="403">Networking</text>
-  <rect class="zone" x="1648" y="886" width="104" height="52" rx="6"/><text class="zone-t" x="1700" y="916">Storeroom</text>
-  <rect class="zone" x="1400" y="752" width="232" height="186" rx="6"/><text class="zone-t" x="1516" y="850">Business lounge</text>
+  <rect class="zone" x="1545" y="375" width="185" height="85" rx="6"/><text class="zone-t" x="1637" y="406">Stage</text><text class="zone-t" x="1637" y="424" style="font-weight:500">36'W × 16'L</text><text class="zone-t" x="1637" y="442" style="font-weight:500">LED screen 6m × 3.5m</text>
+  <rect class="zone" x="1530" y="503" width="205" height="157" rx="6"/><text class="zone-t" x="1632" y="578">Seating</text><text class="zone-t" x="1632" y="596" style="font-weight:500">250 pax</text>
+  <rect class="zone" x="625" y="385" width="125" height="133" rx="6"/><text class="zone-t" x="687" y="446">Podcast</text><text class="zone-t" x="687" y="462">corner</text><rect class="zone" x="805" y="385" width="188" height="133" rx="6"/><text class="zone-t" x="899" y="446">Networking</text><text class="zone-t" x="899" y="462">lounge</text>
+  <rect class="zone" x="1670" y="912" width="95" height="44" rx="6"/><text class="zone-t" x="1717" y="938">Storeroom</text>
+  <rect class="zone" x="1443" y="752" width="160" height="186" rx="6"/><text class="zone-t" x="1523" y="850">Business lounge</text>
   <path class="arrow" d="M1006 806 l14 -14 l14 14 h-8 v12 h-12 v-12 z M1044 806 l14 -14 l14 14 h-8 v12 h-12 v-12 z"/><text class="zone-t" x="1039" y="838" style="fill:var(--danger)">Entrance</text>
   <path class="arrow" d="M1258 868 l-14 -14 v8 h-12 v12 h12 v8 z M1258 910 l-14 -14 v8 h-12 v12 h12 v8 z" transform="translate(28 0)"/><text class="zone-t" x="1266" y="945" style="fill:var(--danger)">Entrance</text>
   <path class="arrow" d="M420 372 l14 -14 v8 h12 v12 h-12 v8 z"/><text class="zone-t" x="452" y="400" style="fill:var(--danger);text-anchor:start">Exit</text>`;
@@ -1674,7 +1674,7 @@ function boothTip(id) {
   const sales = mode !== 'team', st = STATUS_LABEL()[b.status];
   const p = mode === 'sales' ? (b.status === 'sec' ? b.partner : null) : b.partner;
   const logo = p && p.logo ? `<div class="bt-logo"><img src="${esc(logoSrc(p.logo))}" alt="${esc(p.name || 'Partner')} logo" onerror="this.parentNode.remove()"></div>` : '';
-  let rows = `<dt>Status</dt><dd><span class="st ${b.status}"><i></i>${st}</span></dd><dt>Size</dt><dd>3m × 3m</dd>`;
+  let rows = `<dt>Status</dt><dd><span class="st ${b.status}"><i></i>${st}</span></dd><dt>Size</dt><dd>${(FLOOR.find(f => f.L === b.L) || {}).size || '3m × 3m'}</dd>`;
   if (p && sales) rows += `<dt>Partner</dt><dd>${esc(p.name || 'Partner')}</dd>`;
   else if (p) rows += `<dt>Partner</dt><dd>${esc(p.name || 'Unnamed partner')}</dd>${b.tier ? `<dt>Tier</dt><dd>${esc(b.tier)}</dd>` : ''}${p.status !== 'Confirmed' ? `<dt>Deal</dt><dd>${esc(p.status)}</dd>` : ''}${b.tbc ? '<dt>Booth no.</dt><dd>Not set yet — placed automatically</dd>' : ''}`;
   if (b.status === 'org') rows += `<dt>Run by</dt><dd>#businessSynergy (organiser)</dd>`;
@@ -3386,15 +3386,15 @@ function renderShell() {
 // The view (angle, zoom, filter, selected booth) survives re-renders and live updates.
 const hall = {spin: -24, tilt: 57, zoom: .8, filter: 'all', sel: null, names: true, zones: true, drag: null, moved: false};
 const HO = {x: 430, y: 290}; // plan origin, so the hall starts at 0,0
-const PILLAR = {A: '#A77BFF', B: '#65D0EA', C: '#FF6F91', D: '#65D0EA', E: '#A77BFF', F: '#FF6F91', G: '#A77BFF', H: '#65D0EA', I: '#65D0EA', J: '#3F6AF6', K: '#FF6F91'};
+const PILLAR = {A: '#FF6F91', B: '#FF6F91', C: '#65D0EA', D: '#A77BFF', E: '#A77BFF', F: '#65D0EA', G: '#3F6AF6', H: '#A77BFF', I: '#65D0EA'};
 function hallCells() {
   const cell = {};
   FLOOR.forEach(g => { const bw = g.w / g.cols, bh = g.h / g.rows; for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) cell[g.L + (r * g.cols + c + 1)] = {x: g.x - HO.x + c * bw, y: g.y - HO.y + r * bh, w: bw, h: bh, r, c, g}; });
   return cell;
 }
-// Back walls: single-row islands back onto their top edge, deeper ones onto their centre line; I and J stand lengthwise.
+// Back walls: single-row islands back onto their top edge, deeper ones onto their centre line; I stands lengthwise.
 function wallSide(k) {
-  if (k.g.L === 'I' || k.g.L === 'J') return k.c === 0 ? 'right' : 'left';
+  if (k.g.L === 'I') return k.c === 0 ? 'right' : 'left';
   if (k.g.rows === 1) return 'top';
   return k.r < k.g.rows / 2 ? 'bottom' : 'top';
 }
@@ -3447,8 +3447,8 @@ function hallSection() {
   const z = (x, y, w, ht, label, cls = '') => `<div class="hzone ${cls}" style="left:${x - HO.x}px;top:${y - HO.y}px;width:${w}px;height:${ht}px">${label}</div>`;
   let w = `<div class="hfloor"></div>
     <div class="htitle" style="left:${640 - HO.x}px;top:${328 - HO.y}px">HALL 6A</div><div class="htitle" style="left:${1110 - HO.x}px;top:${328 - HO.y}px">HALL 6B</div><div class="htitle" style="left:${1580 - HO.x}px;top:${470 - HO.y}px">HALL 6C</div>
-    ${z(1520, 494, 215, 184, 'Seating<small>300 pax</small>')}${z(690, 364, 150, 130, 'Podcast<small>corner</small>')}${z(918, 364, 92, 70, 'Networking')}${z(1400, 752, 232, 186, 'Business lounge', 'solid')}${z(1648, 886, 104, 52, 'Store')}${z(440, 768, 842, 92, 'Pre-function · Registration')}${z(1545, 356, 170, 86, '', 'solid')}
-    <div class="hled" style="left:${1555 - HO.x}px;top:${362 - HO.y}px;width:150px;transform:rotateX(-90deg) translateY(-70px)">CONNECTD&nbsp;<i>X</i></div>`;
+    ${z(1530, 503, 205, 157, 'Seating<small>250 pax</small>')}${z(625, 385, 125, 133, 'Podcast<small>corner</small>')}${z(805, 385, 188, 133, 'Networking<small>lounge</small>')}${z(1443, 752, 160, 186, 'Business lounge', 'solid')}${z(1670, 912, 95, 44, 'Store')}${z(440, 768, 842, 92, 'Pre-function · Registration')}${z(1545, 375, 185, 85, '', 'solid')}
+    <div class="hled" style="left:${1562 - HO.x}px;top:${381 - HO.y}px;width:150px;transform:rotateX(-90deg) translateY(-70px)">CONNECTD&nbsp;<i>X</i></div>`;
   FLOOR.forEach(g => { w += `<div class="hcarpet" style="left:${g.x - HO.x - 6}px;top:${g.y - HO.y - 6}px;width:${g.w + 12}px;height:${g.h + 12}px"></div><div class="hlabel" style="left:${g.x - HO.x}px;top:${g.y - HO.y - 8}px">${esc(g.L)} <span>· ${esc(SHORT[g.L] || g.cat)}</span></div>`; });
   const labelled = new Set(), colOf = companyColours(B);
   all.forEach(b => {
@@ -3458,7 +3458,7 @@ function hallSection() {
     if (b.status === 'sec' || b.status === 'hold' || b.status === 'org') {
       let label = '';
       if (hallName(b) && !labelled.has(b.partner)) { labelled.add(b.partner); label = shortName(b.partner.name); if (label.length > 18) label = label.split(' ').slice(0, 2).join(' '); }
-      if (b.status === 'org' && b.id === 'J1') label = '#businessSynergy';
+      if (b.status === 'org' && b.id === 'G1') label = '#businessSynergy';
       w += wallHtml(k, b.status + m, label);
     }
   });
