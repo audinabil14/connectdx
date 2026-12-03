@@ -1562,16 +1562,17 @@ const FIN_ONLY = '<div class="empty">Sales and collection figures are visible to
 /* ---------- floor plan ---------- */
 // Geometry traced from the Hall 6 floor plan (units = plan pixels). Each island: grid of cols x rows, booth order row by row.
 const FLOOR = [
-  {L: 'A', cat: 'Extra (open to any category)', x: 475, y: 425, w: 94, h: 94, cols: 2, rows: 2, lx: 475, ly: 415},
-  {L: 'B', cat: 'Legal / Trademark IP / Cosec / Accounting / NGO / ROS / Prof. Consultant', x: 1040, y: 425, w: 282, h: 94, cols: 6, rows: 2, lx: 1040, ly: 415},
+  {L: 'B', cat: 'Legal / Trademark IP / Cosec / Accounting / NGO / ROS / Prof. Consultant', x: 1040, y: 425, w: 188, h: 94, cols: 4, rows: 2, ids: ['B1', 'B2', 'B3', 'B4', 'B7', 'B8', 'B9', 'B10'], lx: 1040, ly: 415},
   {L: 'C', cat: 'Financial Institution', x: 1369, y: 385, w: 94, h: 94, cols: 2, rows: 2, lx: 1369, ly: 375},
   {L: 'D', cat: 'Creative / Marketing', x: 475, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 475, ly: 570},
   {L: 'E', cat: 'Sport / Outdoor / Venue / Tech / Construction', x: 617, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 617, ly: 570},
   {L: 'F', cat: 'International', x: 758, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 758, ly: 570},
   {L: 'G', cat: '#businessSynergy', org: true, size: '6m × 6m', x: 899, y: 580, w: 94, h: 94, cols: 1, rows: 1, lx: 899, ly: 570},
   {L: 'H', cat: 'Licensing / Franchising / Retail / OEM / Manufacturing', x: 1040, y: 580, w: 282, h: 94, cols: 6, rows: 2, lx: 1040, ly: 570},
-  {L: 'I', cat: 'Gov Agencies', x: 1369, y: 533, w: 94, h: 141, cols: 2, rows: 3, lx: 1369, ly: 523}
+  {L: 'I', cat: 'Gov Agencies', x: 1369, y: 580, w: 94, h: 94, cols: 2, rows: 2, ids: ['I1', 'I2', 'I5', 'I6'], lx: 1369, ly: 570}
 ];
+// Booth numbers in grid order (row by row). Islands that lost booths list the numbers they kept, so booths keep their original numbers.
+const boothIds = g => g.ids || Array.from({length: g.cols * g.rows}, (_, i) => g.L + (i + 1));
 // Two colours only: companies with one booth vs companies with two or more.
 const CO_ONE = '#2E86AB', CO_MULTI = '#E4572E';
 function companyColours(B) {
@@ -1580,7 +1581,7 @@ function companyColours(B) {
   n.forEach((c, p) => colOf.set(p, c > 1 ? CO_MULTI : CO_ONE));
   return colOf;
 }
-const SHORT = {A: 'Extra (open)', B: 'Legal / NGO', C: 'Financial', D: 'Creative / Marketing', E: 'Sport / Tech', F: 'International', G: '#businessSynergy', H: 'Licensing / Franchise / Retail / OEM', I: 'Gov agencies'};
+const SHORT = {B: 'Legal / NGO', C: 'Financial', D: 'Creative / Marketing', E: 'Sport / Tech', F: 'International', G: '#businessSynergy', H: 'Licensing / Franchise / Retail / OEM', I: 'Gov agencies'};
 const boothTokens = s => (String(s || '').toUpperCase().match(/[A-Z]\s*\d{1,2}/g) || []).map(t => t.replace(/\s+/g, ''));
 function islandFor(L, islands) { return islands.find(i => String(i.id).toUpperCase() === L) || islands.find(i => new RegExp('(^|\\s)' + L + '$', 'i').test(String(i.name || '').trim())); }
 function calcBooths() {
@@ -1588,7 +1589,7 @@ function calcBooths() {
   const map = {};
   FLOOR.forEach(g => {
     const isl = islandFor(g.L, c.islands);
-    for (let i = 1; i <= g.cols * g.rows; i++) map[g.L + i] = {id: g.L + i, L: g.L, cat: (isl && isl.category) || g.cat, island: isl, status: isl ? 'av' : g.org ? 'org' : 'na'};
+    boothIds(g).forEach(id => map[id] = {id, L: g.L, cat: (isl && isl.category) || g.cat, island: isl, status: isl ? 'av' : g.org ? 'org' : 'na'});
   });
   const live = c.partners.filter(p => p.status !== 'Dropped');
   const place = (b, p, tbc) => { b.status = p.status === 'Confirmed' ? 'sec' : 'hold'; b.partner = p; b.tier = tiers[p.tier] || ''; b.tbc = tbc; };
@@ -1597,7 +1598,7 @@ function calcBooths() {
     let need = Math.max(0, num(p.booths) - boothTokens(p.boothNo).filter(id => map[id] && map[id].partner === p).length);
     const g = FLOOR.find(f => { const isl = islandFor(f.L, c.islands); return isl && isl.id === p.island; });
     if (!g) return;
-    for (let i = 1; i <= g.cols * g.rows && need > 0; i++) { const b = map[g.L + i]; if (!b.partner && b.status === 'av') { place(b, p, true); need--; } }
+    for (const id of boothIds(g)) { if (need <= 0) break; const b = map[id]; if (!b.partner && b.status === 'av') { place(b, p, true); need--; } }
   });
   return map;
 }
@@ -1622,12 +1623,12 @@ function floorPlan() {
   // Prospects (sales view) see names for confirmed partners only.
   const named = b => b.partner && (mode !== 'sales' || b.status === 'sec');
   const cell = {}, groups = new Map();
-  FLOOR.forEach(g => { const bw = g.w / g.cols, bh = g.h / g.rows; for (let r = 0; r < g.rows; r++) for (let col = 0; col < g.cols; col++) cell[g.L + (r * g.cols + col + 1)] = {x: g.x + col * bw, y: g.y + r * bh, w: bw, h: bh}; });
+  FLOOR.forEach(g => { const bw = g.w / g.cols, bh = g.h / g.rows; for (let r = 0; r < g.rows; r++) for (let col = 0; col < g.cols; col++) cell[boothIds(g)[r * g.cols + col]] = {x: g.x + col * bw, y: g.y + r * bh, w: bw, h: bh}; });
   all.filter(named).forEach(b => { if (!groups.has(b.partner)) groups.set(b.partner, []); groups.get(b.partner).push(b); });
   FLOOR.forEach(g => {
     svg += `<text class="isl-t" x="${g.lx}" y="${g.ly}">${g.L} · ${esc(SHORT[g.L])}</text>`;
-    for (let i = 1; i <= g.cols * g.rows; i++) {
-      const b = B[g.L + i], c = cell[b.id]; if (named(b)) continue;
+    for (const id of boothIds(g)) {
+      const b = B[id], c = cell[b.id]; if (named(b)) continue;
       svg += `<g class="booth ${b.status}" data-booth="${b.id}" tabindex="0" role="button" aria-label="Booth ${b.id}, ${boothStatusText(b)}"><rect x="${c.x + 1}" y="${c.y + 1}" width="${c.w - 2}" height="${c.h - 2}" rx="4"/><text x="${c.x + c.w / 2}" y="${c.y + c.h / 2}">${b.id}</text></g>`;
     }
   });
@@ -3389,7 +3390,7 @@ const HO = {x: 430, y: 290}; // plan origin, so the hall starts at 0,0
 const PILLAR = {A: '#FF6F91', B: '#FF6F91', C: '#65D0EA', D: '#A77BFF', E: '#A77BFF', F: '#65D0EA', G: '#3F6AF6', H: '#A77BFF', I: '#65D0EA'};
 function hallCells() {
   const cell = {};
-  FLOOR.forEach(g => { const bw = g.w / g.cols, bh = g.h / g.rows; for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) cell[g.L + (r * g.cols + c + 1)] = {x: g.x - HO.x + c * bw, y: g.y - HO.y + r * bh, w: bw, h: bh, r, c, g}; });
+  FLOOR.forEach(g => { const bw = g.w / g.cols, bh = g.h / g.rows; for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) cell[boothIds(g)[r * g.cols + c]] = {x: g.x - HO.x + c * bw, y: g.y - HO.y + r * bh, w: bw, h: bh, r, c, g}; });
   return cell;
 }
 // Back walls: single-row islands back onto their top edge, deeper ones onto their centre line; I stands lengthwise.
