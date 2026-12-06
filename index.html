@@ -1562,14 +1562,14 @@ const FIN_ONLY = '<div class="empty">Sales and collection figures are visible to
 /* ---------- floor plan ---------- */
 // Geometry traced from the Hall 6 floor plan (units = plan pixels). Each island: grid of cols x rows, booth order row by row.
 const FLOOR = [
-  {L: 'B', cat: 'Legal / Trademark IP / Cosec / Accounting / NGO / ROS / Prof. Consultant', x: 1040, y: 425, w: 188, h: 94, cols: 4, rows: 2, ids: ['B1', 'B2', 'B3', 'B4', 'B7', 'B8', 'B9', 'B10'], lx: 1040, ly: 415},
-  {L: 'C', cat: 'Financial Institution', x: 1369, y: 425, w: 94, h: 94, cols: 2, rows: 2, lx: 1369, ly: 415},
-  {L: 'D', cat: 'Creative / Marketing', x: 475, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 475, ly: 570},
-  {L: 'E', cat: 'Sport / Outdoor / Venue / Tech / Construction', x: 617, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 617, ly: 570},
-  {L: 'F', cat: 'International', x: 758, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 758, ly: 570},
+  {L: 'B', cat: 'Legal / Trademark IP / Cosec / Accounting / Prof. Consultant', x: 1040, y: 425, w: 188, h: 94, cols: 4, rows: 2, ids: ['B1', 'B2', 'B3', 'B4', 'B7', 'B8', 'B9', 'B10'], lx: 1040, ly: 415},
+  {L: 'C', cat: 'Banking / Financial Institution / OEM', x: 1369, y: 425, w: 94, h: 94, cols: 2, rows: 2, lx: 1369, ly: 415},
+  {L: 'D', cat: 'Creative / Marketing / Branding / Digital / Media', x: 475, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 475, ly: 570},
+  {L: 'E', cat: 'Podcast / AI / Business Solution / Event Management / Marketing Agency', x: 617, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 617, ly: 570},
+  {L: 'F', cat: 'International / Trade / Export / Embassy / Foreign Chambers', x: 758, y: 580, w: 94, h: 94, cols: 2, rows: 2, lx: 758, ly: 570},
   {L: 'G', cat: '#businessSynergy', org: true, size: '6m × 6m', x: 899, y: 580, w: 94, h: 94, cols: 1, rows: 1, lx: 899, ly: 570},
-  {L: 'H', cat: 'Licensing / Franchising / Retail / OEM / Manufacturing', x: 1040, y: 580, w: 282, h: 94, cols: 6, rows: 2, lx: 1040, ly: 570},
-  {L: 'I', cat: 'Gov Agencies', x: 1369, y: 580, w: 94, h: 94, cols: 2, rows: 2, ids: ['I1', 'I2', 'I5', 'I6'], lx: 1369, ly: 570}
+  {L: 'H', cat: 'Licensing / Franchising / Retail / OEM / Manufacturing / Business Solution', x: 1040, y: 580, w: 282, h: 94, cols: 6, rows: 2, lx: 1040, ly: 570},
+  {L: 'I', cat: 'Gov Agencies / Grants / SME Support / Business Solution', x: 1369, y: 580, w: 94, h: 94, cols: 2, rows: 2, ids: ['I1', 'I2', 'I5', 'I6'], lx: 1369, ly: 570}
 ];
 // Booth numbers in grid order (row by row). Islands that lost booths list the numbers they kept, so booths keep their original numbers.
 const boothIds = g => g.ids || Array.from({length: g.cols * g.rows}, (_, i) => g.L + (i + 1));
@@ -1581,7 +1581,9 @@ function companyColours(B) {
   n.forEach((c, p) => colOf.set(p, c > 1 ? CO_MULTI : CO_ONE));
   return colOf;
 }
-const SHORT = {B: 'Legal / NGO', C: 'Financial', D: 'Creative / Marketing', E: 'Sport / Tech', F: 'International', G: '#businessSynergy', H: 'Licensing / Franchise / Retail / OEM', I: 'Gov agencies'};
+const SHORT = {B: 'Legal / IP / Accounting', C: 'Banking / Finance / OEM', D: 'Creative / Marketing / Media', E: 'Podcast / AI / Events / Agency', F: 'International / Trade', G: '#businessSynergy', H: 'Licensing / Franchise / Retail / OEM', I: 'Gov / Grants / SME Support'};
+// Narrow islands (2 booths wide) get their short label on two lines, split at the ' / ' nearest the middle, so neighbours don't overlap.
+const labelLines = g => { const t = SHORT[g.L] || g.cat, parts = t.split(' / '); if (g.w > 150 || parts.length < 2) return [t]; let k = 1, best = 1e9; for (let i = 1; i < parts.length; i++) { const d = Math.abs(parts.slice(0, i).join(' / ').length - parts.slice(i).join(' / ').length); if (d < best) { best = d; k = i; } } return [parts.slice(0, k).join(' / ') + ' /', parts.slice(k).join(' / ')]; };
 const boothTokens = s => (String(s || '').toUpperCase().match(/[A-Z]\s*\d{1,2}/g) || []).map(t => t.replace(/\s+/g, ''));
 function islandFor(L, islands) { return islands.find(i => String(i.id).toUpperCase() === L) || islands.find(i => new RegExp('(^|\\s)' + L + '$', 'i').test(String(i.name || '').trim())); }
 function calcBooths() {
@@ -1626,7 +1628,8 @@ function floorPlan() {
   FLOOR.forEach(g => { const bw = g.w / g.cols, bh = g.h / g.rows; for (let r = 0; r < g.rows; r++) for (let col = 0; col < g.cols; col++) cell[boothIds(g)[r * g.cols + col]] = {x: g.x + col * bw, y: g.y + r * bh, w: bw, h: bh}; });
   all.filter(named).forEach(b => { if (!groups.has(b.partner)) groups.set(b.partner, []); groups.get(b.partner).push(b); });
   FLOOR.forEach(g => {
-    svg += `<text class="isl-t" x="${g.lx}" y="${g.ly}">${g.L} · ${esc(SHORT[g.L])}</text>`;
+    const ln = labelLines(g);
+    svg += `<text class="isl-t" x="${g.lx}" y="${g.ly - 15 * (ln.length - 1)}">${g.L} · ${ln.map((t, i) => i ? `<tspan x="${g.lx}" dy="15">${esc(t)}</tspan>` : esc(t)).join('')}</text>`;
     for (const id of boothIds(g)) {
       const b = B[id], c = cell[b.id]; if (named(b)) continue;
       svg += `<g class="booth ${b.status}" data-booth="${b.id}" tabindex="0" role="button" aria-label="Booth ${b.id}, ${boothStatusText(b)}"><rect x="${c.x + 1}" y="${c.y + 1}" width="${c.w - 2}" height="${c.h - 2}" rx="4"/><text x="${c.x + c.w / 2}" y="${c.y + c.h / 2}">${b.id}</text></g>`;
@@ -3450,7 +3453,7 @@ function hallSection() {
     <div class="htitle" style="left:${640 - HO.x}px;top:${328 - HO.y}px">HALL 6A</div><div class="htitle" style="left:${1110 - HO.x}px;top:${328 - HO.y}px">HALL 6B</div><div class="htitle" style="left:${1580 - HO.x}px;top:${470 - HO.y}px">HALL 6C</div>
     ${z(1530, 503, 205, 157, 'Seating<small>250 pax</small>')}${z(625, 385, 125, 133, 'Podcast<small>corner</small>')}${z(805, 385, 188, 133, 'Networking<small>lounge</small>')}${z(1443, 752, 160, 186, 'Business lounge', 'solid')}${z(1670, 912, 95, 44, 'Store')}${z(440, 768, 842, 92, 'Pre-function · Registration')}${z(1545, 375, 185, 85, '', 'solid')}
     <div class="hled" style="left:${1562 - HO.x}px;top:${381 - HO.y}px;width:150px;transform:rotateX(-90deg) translateY(-70px)">CONNECTD&nbsp;<i>X</i></div>`;
-  FLOOR.forEach(g => { w += `<div class="hcarpet" style="left:${g.x - HO.x - 6}px;top:${g.y - HO.y - 6}px;width:${g.w + 12}px;height:${g.h + 12}px"></div><div class="hlabel" style="left:${g.x - HO.x}px;top:${g.y - HO.y - 8}px">${esc(g.L)} <span>· ${esc(SHORT[g.L] || g.cat)}</span></div>`; });
+  FLOOR.forEach(g => { w += `<div class="hcarpet" style="left:${g.x - HO.x - 6}px;top:${g.y - HO.y - 6}px;width:${g.w + 12}px;height:${g.h + 12}px"></div><div class="hlabel" style="left:${g.x - HO.x}px;top:${g.y - HO.y - 8}px">${esc(g.L)} <span>· ${labelLines(g).map(esc).join('<br>')}</span></div>`; });
   const labelled = new Set(), colOf = companyColours(B);
   all.forEach(b => {
     const k = cell[b.id]; if (!k) return;
