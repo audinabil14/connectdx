@@ -2301,7 +2301,7 @@ VIEWS.pnl = () => {
   const mx = Math.max(P.inc.full, P.cost.full) || 1;
   const sumRow = (label, t, b) => `<tr${b ? ' style="font-weight:800"' : ''}><td>${label}</td><td style="text-align:right">${fmtRM(t.full)}</td><td style="text-align:right">${fmtRM(t.paid)}</td><td style="text-align:right">${t.bal === '' ? '' : fmtRM(t.bal)}</td></tr>`;
   const groupRows = kind => P.groups(kind).map(g => sumRow(esc(g), P.tot(kind, g))).join('');
-  return `<div class="ck4">
+  return `<div class="row-actions" style="justify-content:flex-end;margin:0 0 12px"><button class="btn" data-act="xlsxPnl">Download Excel</button></div><div class="ck4">
     <div class="card ck"><small>Income (full)</small><b>${r(P.inc.full)}</b>${bar(pct(P.inc.paid, P.inc.full), true)}<p><em>${r(P.inc.paid)}</em> collected · ${r(P.inc.full - P.inc.paid)} to collect</p></div>
     <div class="card ck"><small>Costs (full)</small><b>${r(P.cost.full)}</b>${bar(pct(P.cost.paid, P.cost.full), true)}<p><em>${r(P.cost.paid)}</em> paid${P.blanks ? ` · ${P.blanks} line${P.blanks === 1 ? '' : 's'} without amount` : ''}</p></div>
     <div class="card ck"><small>Net position</small><b class="${P.net < 0 ? 'neg' : ''}">${r(P.net)}</b><p>${P.net < 0 ? `${r(-P.net)} still to raise to break even` : 'Full income minus full costs'}</p></div>
@@ -2319,6 +2319,29 @@ VIEWS.pnl = () => {
   <div class="section pcols">${pnlList(P, 'Income')}${pnlList(P, 'Cost')}</div>
   <p class="help">Booth &amp; sponsorship amounts include 8% SST (Commercial value + 8%); all other amounts exclude SST. The SST cost line is 8% of all sales, paid to Customs, so it is counted as a cost. Lines left blank are striped and not counted. The KLCC refundable security deposit (RM30,000) is not a cost.</p>`;
 };
+
+// P&L as an Excel file: every line on its own row (nothing merged), plus a summary sheet by group.
+function downloadPnl() {
+  if (!window.XLSX) { alert("The spreadsheet tool didn't load. Reload the page and try again."); return; }
+  const P = calcPnl(), r2 = v => Math.round(num(v) * 100) / 100;
+  const src = l => l.linked ? 'Commercial' : l.auto ? 'Auto-calculated' : 'Manual';
+  const lines = [['Type', 'Group', 'Item', 'Client / Vendor', 'Full amount (RM)', 'Paid (RM)', 'Balance (RM)', 'Status', 'Date / due', 'Notes', 'Source']];
+  ['Income', 'Cost'].forEach(kind => P.groups(kind).forEach(g => P.all.filter(l => l.kind === kind && l.group === g).forEach(l => {
+    const blank = blankable(l.full);
+    lines.push([kind === 'Cost' ? 'Cost' : 'Income', g, l.item || '', l.party || '', blank ? '' : r2(l.full), r2(l.paid), blank ? '' : r2(num(l.full) - num(l.paid)), l.status || '', l.date || '', l.notes || '', src(l)]);
+  })));
+  const sum = [['', 'Full (RM)', 'Paid (RM)', 'Balance (RM)']], row = (label, t) => sum.push([label, r2(t.full), r2(t.paid), r2(t.bal)]);
+  ['Income', 'Cost'].forEach(kind => { sum.push([kind === 'Income' ? 'INCOME' : 'COSTS']); P.groups(kind).forEach(g => row(g, P.tot(kind, g))); row(kind === 'Income' ? 'Total income' : 'Total costs', kind === 'Income' ? P.inc : P.cost); sum.push([]); });
+  sum.push(['Net position (full income − full costs)', r2(P.net)], ['Cash position (collected − paid)', r2(P.cashNet)], [], ['Booth & sponsorship amounts include 8% SST; all other amounts exclude SST. Lines without an amount are left blank.'], ['Exported ' + new Date().toLocaleString('en-MY')]);
+  const wb = XLSX.utils.book_new(), w1 = XLSX.utils.aoa_to_sheet(lines), w2 = XLSX.utils.aoa_to_sheet(sum);
+  w1['!cols'] = [8, 26, 44, 30, 16, 14, 14, 12, 14, 36, 16].map(wch => ({wch}));
+  w2['!cols'] = [44, 16, 16, 16].map(wch => ({wch}));
+  w1['!autofilter'] = {ref: XLSX.utils.encode_range({s: {r: 0, c: 0}, e: {r: lines.length - 1, c: 10}})};
+  [w1, w2].forEach(ws => Object.keys(ws).forEach(k => { const c = ws[k]; if (k[0] !== '!' && typeof c.v === 'number') c.z = '#,##0.00'; }));
+  XLSX.utils.book_append_sheet(wb, w1, 'P&L lines');
+  XLSX.utils.book_append_sheet(wb, w2, 'Summary');
+  XLSX.writeFile(wb, 'CONNECTD-X-PnL-' + new Date().toISOString().slice(0, 10) + '.xlsx');
+}
 
 // Operations: workstreams as a board by status; click a card to edit it. Notepad below.
 let wsOpen = null;
@@ -2845,6 +2868,7 @@ document.addEventListener('click', e => {
     dpAddDept: () => { const n = dpVal('dpn-deptname').trim(); if (n) dpSet('dp_set_department', {p_id: dpSlug(n), p_name: n, p_sort: Math.max(0, ...dp.me.departments.map(d => d.sort)) + 1, p_active: true}); },
     dpAddProj: () => { const n = dpVal('dpn-proj').trim(); if (n) dpSet('dp_set_project', {p_id: dpSlug(n), p_name: n, p_pm: '', p_active: true}); },
     csvActivity: () => downloadActivity(),
+    xlsxPnl: () => downloadPnl(),
     addPartner: () => mut('commercial', d => { const t = d.tiers[0] || {}; d.partners.push({id: uid(), name: '', tier: t.id || '', island: (d.islands[0] || {}).id || '', booths: t.booths || 1, value: t.price || 0, collected: 0, status: 'Confirmed', sales1: '', sales2: '', notes: ''}); }),
     delPartner: () => {
       const ps = get('commercial').partners, i = ps.findIndex(x => x.id === id);
