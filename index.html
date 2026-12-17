@@ -2320,26 +2320,62 @@ VIEWS.pnl = () => {
   <p class="help">Booth &amp; sponsorship amounts include 8% SST (Commercial value + 8%); all other amounts exclude SST. The SST cost line is 8% of all sales, paid to Customs, so it is counted as a cost. Lines left blank are striped and not counted. The KLCC refundable security deposit (RM30,000) is not a cost.</p>`;
 };
 
-// P&L as an Excel file: every line on its own row (nothing merged), plus a summary sheet by group.
+// P&L as an Excel file in the CNTD9 finance layout: Sales then Expenses, grouped, one row per line (nothing merged),
+// then a summary block with live formulas. Forecast = full amount, Actual = paid / collected so far. Second sheet: flat list.
 function downloadPnl() {
   if (!window.XLSX) { alert("The spreadsheet tool didn't load. Reload the page and try again."); return; }
-  const P = calcPnl(), r2 = v => Math.round(num(v) * 100) / 100;
+  const P = calcPnl(), r2 = v => Math.round(num(v) * 100) / 100, U = XLSX.utils;
   const src = l => l.linked ? 'Commercial' : l.auto ? 'Auto-calculated' : 'Manual';
+  const name = l => [l.item, l.party].filter(Boolean).join(' – ') || 'Untitled line';
+  const rows = [], F = (f, v) => ({t: 'n', f, v}), RM = '#,##0.00';
+  const push = a => { rows.push(a); return rows.length; }; // returns the 1-based Excel row
+  push(['', 'CONNECTD X 2026 – Profit & Loss']);
+  push(['', 'Exported ' + new Date().toLocaleString('en-MY') + ' from the CONNECTD tracker. Forecast = full amount; Actual = paid / collected so far.']);
+  push([]);
+  const section = (kind, title) => {
+    push(['', title]);
+    const first = push(['', 'Item', 'Value', 'Quantity', 'Forecast', 'Actual', 'Variance', 'Payment Status', 'Remarks']) + 1;
+    P.groups(kind).forEach(g => {
+      push(['', g]);
+      P.all.filter(l => l.kind === kind && l.group === g).forEach(l => {
+        const n = rows.length + 1, blank = blankable(l.full), full = blank ? 0 : r2(l.full), paid = r2(l.paid);
+        push(['', name(l), blank ? '' : full, blank ? '' : 1, blank ? '' : F(`C${n}*D${n}`, full), paid, F(`F${n}-E${n}`, paid - full),
+          l.status || '', [l.notes, l.date].filter(Boolean).join(' · ')]);
+      });
+      push([]);
+    });
+    return [first, rows.length];
+  };
+  const [s1, s2] = section('Income', 'Sales');
+  push([]);
+  const [e1, e2] = section('Cost', 'Expenses');
+  push([]);
+  const sumE = (a, b) => `SUM(E${a}:E${b})`, sumF = (a, b) => `SUM(F${a}:F${b})`;
+  const t = push(['', 'Sales Target', F(sumE(s1, s2), P.inc.full), '', 'Actual Sales', F(sumF(s1, s2), P.inc.paid)]);
+  const c = push(['', 'Estimated Cost', F(sumE(e1, e2), P.cost.full), '', 'Actual Cost', F(sumF(e1, e2), P.cost.paid)]);
+  push(['', 'Sales Variance', F(`F${t}-C${t}`, P.inc.paid - P.inc.full), '', 'Cost Variance', F(`F${c}-C${c}`, P.cost.paid - P.cost.full)]);
+  push(['', 'Estimated Profit / Loss', F(`C${t}-C${c}`, P.net), '', 'Actual Profit / Loss', F(`F${t}-F${c}`, P.cashNet)]);
+  const pm = push(['', 'Estimated Profit Margin', F(`IFERROR((C${t}-C${c})/C${t},0)`, P.inc.full ? P.net / P.inc.full : 0), '', 'Actual Profit Margin', F(`IFERROR((F${t}-F${c})/F${t},0)`, P.inc.paid ? P.cashNet / P.inc.paid : 0)]);
+  push([]);
+  push(['', 'Booth & sponsorship amounts include 8% SST; all other amounts exclude SST. Lines without an amount are left blank and not counted.']);
+  const w1 = U.aoa_to_sheet(rows);
+  w1['!cols'] = [3, 52, 14, 10, 16, 16, 16, 16, 40].map(wch => ({wch}));
+  Object.keys(w1).forEach(k => { const x = w1[k]; if (k[0] !== '!' && x.t === 'n') x.z = RM; });
+  ['C', 'F'].forEach(col => { if (w1[col + pm]) w1[col + pm].z = '0.0%'; });
+  for (let n = 1; n <= rows.length; n++) if (w1['D' + n] && w1['D' + n].t === 'n') w1['D' + n].z = '0';
+  // Second sheet: the same lines as a flat, filterable list.
   const lines = [['Type', 'Group', 'Item', 'Client / Vendor', 'Full amount (RM)', 'Paid (RM)', 'Balance (RM)', 'Status', 'Date / due', 'Notes', 'Source']];
   ['Income', 'Cost'].forEach(kind => P.groups(kind).forEach(g => P.all.filter(l => l.kind === kind && l.group === g).forEach(l => {
     const blank = blankable(l.full);
-    lines.push([kind === 'Cost' ? 'Cost' : 'Income', g, l.item || '', l.party || '', blank ? '' : r2(l.full), r2(l.paid), blank ? '' : r2(num(l.full) - num(l.paid)), l.status || '', l.date || '', l.notes || '', src(l)]);
+    lines.push([kind, g, l.item || '', l.party || '', blank ? '' : r2(l.full), r2(l.paid), blank ? '' : r2(num(l.full) - num(l.paid)), l.status || '', l.date || '', l.notes || '', src(l)]);
   })));
-  const sum = [['', 'Full (RM)', 'Paid (RM)', 'Balance (RM)']], row = (label, t) => sum.push([label, r2(t.full), r2(t.paid), r2(t.bal)]);
-  ['Income', 'Cost'].forEach(kind => { sum.push([kind === 'Income' ? 'INCOME' : 'COSTS']); P.groups(kind).forEach(g => row(g, P.tot(kind, g))); row(kind === 'Income' ? 'Total income' : 'Total costs', kind === 'Income' ? P.inc : P.cost); sum.push([]); });
-  sum.push(['Net position (full income − full costs)', r2(P.net)], ['Cash position (collected − paid)', r2(P.cashNet)], [], ['Booth & sponsorship amounts include 8% SST; all other amounts exclude SST. Lines without an amount are left blank.'], ['Exported ' + new Date().toLocaleString('en-MY')]);
-  const wb = XLSX.utils.book_new(), w1 = XLSX.utils.aoa_to_sheet(lines), w2 = XLSX.utils.aoa_to_sheet(sum);
-  w1['!cols'] = [8, 26, 44, 30, 16, 14, 14, 12, 14, 36, 16].map(wch => ({wch}));
-  w2['!cols'] = [44, 16, 16, 16].map(wch => ({wch}));
-  w1['!autofilter'] = {ref: XLSX.utils.encode_range({s: {r: 0, c: 0}, e: {r: lines.length - 1, c: 10}})};
-  [w1, w2].forEach(ws => Object.keys(ws).forEach(k => { const c = ws[k]; if (k[0] !== '!' && typeof c.v === 'number') c.z = '#,##0.00'; }));
-  XLSX.utils.book_append_sheet(wb, w1, 'P&L lines');
-  XLSX.utils.book_append_sheet(wb, w2, 'Summary');
+  const w2 = U.aoa_to_sheet(lines);
+  w2['!cols'] = [8, 26, 44, 30, 16, 14, 14, 12, 14, 36, 16].map(wch => ({wch}));
+  w2['!autofilter'] = {ref: U.encode_range({s: {r: 0, c: 0}, e: {r: lines.length - 1, c: 10}})};
+  Object.keys(w2).forEach(k => { const x = w2[k]; if (k[0] !== '!' && typeof x.v === 'number') x.z = RM; });
+  const wb = U.book_new();
+  U.book_append_sheet(wb, w1, 'P&L');
+  U.book_append_sheet(wb, w2, 'All lines');
   XLSX.writeFile(wb, 'CONNECTD-X-PnL-' + new Date().toISOString().slice(0, 10) + '.xlsx');
 }
 
