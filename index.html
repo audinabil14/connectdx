@@ -2321,7 +2321,7 @@ VIEWS.pnl = () => {
 };
 
 // P&L as an Excel file in the CNTD9 finance layout: Sales then Expenses, grouped, one row per line (nothing merged),
-// then a summary block with live formulas. Forecast = full amount, Actual = paid / collected so far. Second sheet: flat list.
+// then a summary block with live formulas. Actual = full amount, Collected = paid / collected so far. Second sheet: flat list.
 function downloadPnl() {
   if (!window.XLSX) { alert("The spreadsheet tool didn't load. Reload the page and try again."); return; }
   const P = calcPnl(), r2 = v => Math.round(num(v) * 100) / 100, U = XLSX.utils;
@@ -2330,11 +2330,11 @@ function downloadPnl() {
   const rows = [], F = (f, v) => ({t: 'n', f, v}), RM = '#,##0.00';
   const push = a => { rows.push(a); return rows.length; }; // returns the 1-based Excel row
   push(['', 'CONNECTD X 2026 – Profit & Loss']);
-  push(['', 'Exported ' + new Date().toLocaleString('en-MY') + ' from the CONNECTD tracker. Forecast = full amount; Actual = paid / collected so far.']);
+  push(['', 'Exported ' + new Date().toLocaleString('en-MY') + ' from the CONNECTD tracker. Actual = full amount; Collected = paid / collected so far.']);
   push([]);
   const section = (kind, title) => {
     push(['', title]);
-    const first = push(['', 'Item', 'Value', 'Quantity', 'Forecast', 'Actual', 'Variance', 'Payment Status', 'Remarks']) + 1;
+    const first = push(['', 'Item', 'Value', 'Quantity', 'Actual', 'Collected', 'Variance', 'Payment Status', 'Remarks']) + 1;
     P.groups(kind).forEach(g => {
       push(['', g]);
       P.all.filter(l => l.kind === kind && l.group === g).forEach(l => {
@@ -2351,11 +2351,11 @@ function downloadPnl() {
   const [e1, e2] = section('Cost', 'Expenses');
   push([]);
   const sumE = (a, b) => `SUM(E${a}:E${b})`, sumF = (a, b) => `SUM(F${a}:F${b})`;
-  const t = push(['', 'Sales Target', F(sumE(s1, s2), P.inc.full), '', 'Actual Sales', F(sumF(s1, s2), P.inc.paid)]);
-  const c = push(['', 'Estimated Cost', F(sumE(e1, e2), P.cost.full), '', 'Actual Cost', F(sumF(e1, e2), P.cost.paid)]);
+  const t = push(['', 'Actual Sales', F(sumE(s1, s2), P.inc.full), '', 'Collected Sales', F(sumF(s1, s2), P.inc.paid)]);
+  const c = push(['', 'Actual Cost', F(sumE(e1, e2), P.cost.full), '', 'Collected Cost', F(sumF(e1, e2), P.cost.paid)]);
   push(['', 'Sales Variance', F(`F${t}-C${t}`, P.inc.paid - P.inc.full), '', 'Cost Variance', F(`F${c}-C${c}`, P.cost.paid - P.cost.full)]);
-  push(['', 'Estimated Profit / Loss', F(`C${t}-C${c}`, P.net), '', 'Actual Profit / Loss', F(`F${t}-F${c}`, P.cashNet)]);
-  const pm = push(['', 'Estimated Profit Margin', F(`IFERROR((C${t}-C${c})/C${t},0)`, P.inc.full ? P.net / P.inc.full : 0), '', 'Actual Profit Margin', F(`IFERROR((F${t}-F${c})/F${t},0)`, P.inc.paid ? P.cashNet / P.inc.paid : 0)]);
+  push(['', 'Actual Profit / Loss', F(`C${t}-C${c}`, P.net), '', 'Collected Profit / Loss', F(`F${t}-F${c}`, P.cashNet)]);
+  const pm = push(['', 'Actual Profit Margin', F(`IFERROR((C${t}-C${c})/C${t},0)`, P.inc.full ? P.net / P.inc.full : 0), '', 'Collected Profit Margin', F(`IFERROR((F${t}-F${c})/F${t},0)`, P.inc.paid ? P.cashNet / P.inc.paid : 0)]);
   push([]);
   push(['', 'Booth & sponsorship amounts include 8% SST; all other amounts exclude SST. Lines without an amount are left blank and not counted.']);
   const w1 = U.aoa_to_sheet(rows);
